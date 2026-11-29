@@ -8,8 +8,7 @@ import { PUBLIC_CONTACT_EMAIL, PUBLIC_SUPPORT_HOURS } from "@/lib/publicContact"
 const copy = {
   fr: {
     title: "Aide",
-    intro:
-      "Soutien pour l’application mobile Montreal Living, exploitée pour Montreal Living par Jambo Devs.",
+    intro: "Soutien pour l’application mobile Montreal Living.",
     related: "Politique de confidentialité",
     contactHeading: "Nous joindre",
     contactBody: "Écrivez-nous pour le soutien et pour les demandes liées à la confidentialité.",
@@ -22,8 +21,7 @@ const copy = {
   },
   en: {
     title: "Support",
-    intro:
-      "Help for the Montreal Living mobile app, operated for Montreal Living by Jambo Devs.",
+    intro: "Help for the Montreal Living mobile app.",
     related: "Privacy policy",
     contactHeading: "Contact",
     contactBody: "Email us for support and for privacy requests.",

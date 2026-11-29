@@ -2,11 +2,7 @@
 
 import PublicInfoShell, { PublicInfoSection } from "@/components/PublicInfoShell";
 import { useSyncedLocale } from "@/lib/useSyncedLocale";
-import {
-  APP_BUNDLE_ID,
-  POLICY_UPDATED,
-  PUBLIC_CONTACT_EMAIL,
-} from "@/lib/publicContact";
+import { POLICY_UPDATED, PUBLIC_CONTACT_EMAIL } from "@/lib/publicContact";
 
 const mailto = `mailto:${PUBLIC_CONTACT_EMAIL}`;
 
@@ -14,17 +10,14 @@ const copy = {
   fr: {
     title: "Politique de confidentialité",
     intro:
-      "Comment Jambo Devs traite les renseignements personnels dans l’application mobile Montreal Living, exploitée pour Montreal Living.",
+      "Comment Montreal Living traite les renseignements personnels dans son application mobile.",
     related: "Aide et suppression de compte",
     updated: "Dernière mise à jour",
     appHeading: "L’application",
-    appBody:
-      "Cette politique vise l’application mobile Montreal Living, exploitée pour Montreal Living par Jambo Devs.",
-    ios: "Identifiant iOS",
-    android: "Nom du paquet Android",
+    appBody: "Cette politique vise l’application mobile Montreal Living.",
     whoHeading: "Qui est responsable",
     whoBody:
-      "Jambo Devs est responsable des renseignements personnels recueillis par l’application et l’exploite pour Montreal Living. Montreal Living s’en sert pour l’entretien, la planification et la paie de ses immeubles. La personne responsable de la protection des renseignements personnels peut être jointe à l’adresse ci-dessous.",
+      "Montreal Living est responsable des renseignements personnels recueillis par l’application. La personne responsable de la protection des renseignements personnels peut être jointe à l’adresse ci-dessous.",
     collectHeading: "Renseignements recueillis",
     collect: [
       "Données de compte : nom, courriel, téléphone et rôle (locataire, concierge, technicien ou administrateur).",
@@ -36,7 +29,7 @@ const copy = {
     ],
     useHeading: "Utilisation",
     useBody:
-      "Ces renseignements servent uniquement à assurer l’entretien, la planification et la paie des immeubles Montreal Living. Nous ne les vendons pas. Nous ne les utilisons pas pour la publicité ni pour une autre fin.",
+      "Ces renseignements servent uniquement à gérer les opérations immobilières de Montreal Living. Nous ne les vendons pas. Nous ne les utilisons pas pour la publicité ni pour une autre fin.",
     shareHeading: "Communication",
     shareBody:
       "Nous les communiquons seulement aux fournisseurs d’hébergement et de notifications que nous utilisons, et seulement pour qu’ils rendent ces services pour nous. Nous ne vendons pas les renseignements personnels et nous ne les louons pas.",
@@ -51,7 +44,7 @@ const copy = {
       "de supprimer vos renseignements, sous réserve des dossiers que la loi nous oblige à conserver.",
     ],
     rightsHow:
-      "Écrivez-nous à partir du courriel du compte. Indiquez votre nom, votre rôle et s’il s’agit d’un accès, d’une correction ou d’une suppression. Vous pouvez aussi retirer votre consentement en demandant la suppression du compte, ou en désactivant la position, la caméra, les photos, le microphone ou les notifications dans les réglages de l’appareil. Certaines fonctions (suivi d’entretien, pointage ou dossier de paie) ne fonctionnent pas sans les renseignements dont elles ont besoin.",
+      "Écrivez-nous à partir du courriel du compte. Indiquez votre nom, votre rôle et s’il s’agit d’un accès, d’une correction ou d’une suppression. Vous pouvez aussi retirer votre consentement en demandant la suppression du compte, ou en désactivant la position, la caméra, les photos, le microphone ou les notifications dans les réglages de l’appareil. Certaines fonctions ne fonctionnent pas sans les renseignements dont elles ont besoin.",
     lawHeading: "Loi 25 et LPRPDE",
     lawQuebec:
       "Cette politique est publiée en langage clair en vertu de la Loi sur la protection des renseignements personnels dans le secteur privé (Québec), modernisée par la Loi modernisant des dispositions législatives en matière de protection des renseignements personnels (loi 25). Vous pouvez porter plainte auprès de la",
@@ -62,18 +55,14 @@ const copy = {
   },
   en: {
     title: "Privacy policy",
-    intro:
-      "How Jambo Devs handles personal information in the Montreal Living mobile app, operated for Montreal Living.",
+    intro: "How Montreal Living handles personal information in the Montreal Living mobile app.",
     related: "Support and account deletion",
     updated: "Last updated",
     appHeading: "The app",
-    appBody:
-      "This policy covers the Montreal Living mobile app, operated for Montreal Living by Jambo Devs.",
-    ios: "iOS bundle identifier",
-    android: "Android package name",
+    appBody: "This policy covers the Montreal Living mobile app.",
     whoHeading: "Who is responsible",
     whoBody:
-      "Jambo Devs is responsible for the personal information collected through the app, and operates it for Montreal Living. Montreal Living uses the app for maintenance, scheduling, and payroll in its buildings. The person in charge of the protection of personal information can be reached at the address below.",
+      "Montreal Living is responsible for the personal information collected through the app. The person in charge of the protection of personal information can be reached at the address below.",
     collectHeading: "Information we collect",
     collect: [
       "Account data: your name, email address, phone number, and role (tenant, janitor, technician, or admin).",
@@ -85,7 +74,7 @@ const copy = {
     ],
     useHeading: "How we use it",
     useBody:
-      "We use this information only to run maintenance, scheduling, and payroll for Montreal Living buildings. We do not sell personal information. We do not use it for advertising or for any other purpose.",
+      "We use this information only to manage Montreal Living real estate operations. We do not sell personal information. We do not use it for advertising or for any other purpose.",
     shareHeading: "Who we share it with",
     shareBody:
       "We share personal information only with the hosting and notification providers we use, and only so they can provide those services for us. We do not sell or rent personal information.",
@@ -100,7 +89,7 @@ const copy = {
       "delete your information, except records the law requires us to keep.",
     ],
     rightsHow:
-      "Email us from the address on the account. Include your name, your role, and whether you want access, a correction, or deletion. You can also withdraw consent by asking us to delete the account, or by turning off location, camera, photos, microphone, or notifications in your device settings. Some features (maintenance updates, clock-in, or pay records) will not work without the information they need.",
+      "Email us from the address on the account. Include your name, your role, and whether you want access, a correction, or deletion. You can also withdraw consent by asking us to delete the account, or by turning off location, camera, photos, microphone, or notifications in your device settings. Some features will not work without the information they need.",
     lawHeading: "Quebec Law 25 and PIPEDA",
     lawQuebec:
       "This policy is published in plain language under Quebec’s Act respecting the protection of personal information in the private sector, as modernized by the Act to modernize legislative provisions as regards the protection of personal information (Law 25). You may file a complaint with the",
@@ -126,14 +115,6 @@ export default function PrivacyContent() {
     >
       <PublicInfoSection heading={text.appHeading}>
         <p>{text.appBody}</p>
-        <ul className="list-disc space-y-2 pl-5">
-          <li>
-            {text.ios}: <span className="font-medium text-[#292524]">{APP_BUNDLE_ID}</span>
-          </li>
-          <li>
-            {text.android}: <span className="font-medium text-[#292524]">{APP_BUNDLE_ID}</span>
-          </li>
-        </ul>
       </PublicInfoSection>
 
       <PublicInfoSection heading={text.whoHeading}>
