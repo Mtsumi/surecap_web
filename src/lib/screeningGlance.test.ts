@@ -122,7 +122,7 @@ describe("screeningGlance", () => {
     expect(row.tone).toBe("warn");
     expect(row.summary).toMatch(/Gault/);
     expect(row.summary).toMatch(/1,685\.80|1685\.80/);
-    expect(row.issues.some((issue) => /older than 6 months/i.test(issue))).toBe(true);
+    expect(row.issues.some((issue) => /older than 6 weeks/i.test(issue))).toBe(true);
     expect(row.issues.some((issue) => /Fewer than 3 pay stubs uploaded/i.test(issue))).toBe(true);
   });
 
