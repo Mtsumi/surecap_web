@@ -28,6 +28,7 @@ import {
 } from "@/lib/uploadQuality";
 import { formatAdminDateTime } from "@/lib/adminDateTime";
 import { useAdminCopy } from "../../AdminLocaleContext";
+import { PdfCanvasPreview } from "./PdfCanvasPreview";
 
 export type DocumentReviewRequest = {
   memberId: number;
@@ -82,13 +83,17 @@ function DocumentPreviewModal({
   positionLabel?: string | null;
   onMemberDocumentPreviewed?: (document: MemberDocument) => void;
 }) {
-  const { locale } = useAdminCopy();
+  const { locale, t } = useAdminCopy();
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
+  const [pdfData, setPdfData] = useState<ArrayBuffer | null>(null);
+  const [pdfFailed, setPdfFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const onPreviewedRef = useRef(onMemberDocumentPreviewed);
   onPreviewedRef.current = onMemberDocumentPreviewed;
   const notifiedDocIdRef = useRef<number | null>(null);
+  const openErrorRef = useRef({ locale, message: t("docOpenFailed") });
+  openErrorRef.current = { locale, message: t("docOpenFailed") };
 
   const filename =
     target.kind === "member" ? target.document.original_filename : target.filename;
@@ -110,6 +115,9 @@ function DocumentPreviewModal({
     const load = async () => {
       setLoading(true);
       setError(null);
+      setPdfData(null);
+      setPdfFailed(false);
+      setBlobUrl(null);
       try {
         const blob =
           target.kind === "member"
@@ -121,8 +129,19 @@ function DocumentPreviewModal({
               )
             : await fetchSummaryPdfBlob(applicationId, "inline");
         if (cancelled) return;
-        objectUrl = URL.createObjectURL(blob);
-        setBlobUrl(objectUrl);
+        if (previewAsPdf) {
+          const bytes = await blob.arrayBuffer();
+          if (cancelled) return;
+          setPdfData(bytes);
+        } else {
+          const url = URL.createObjectURL(blob);
+          if (cancelled) {
+            URL.revokeObjectURL(url);
+            return;
+          }
+          objectUrl = url;
+          setBlobUrl(url);
+        }
         if (
           target.kind === "member" &&
           notifiedDocIdRef.current !== target.document.id
@@ -135,10 +154,8 @@ function DocumentPreviewModal({
           setError(
             formatAdminFetchError(
               e,
-              locale,
-              locale === "fr"
-                ? "Impossible d'ouvrir le fichier"
-                : "Could not open the file"
+              openErrorRef.current.locale,
+              openErrorRef.current.message
             )
           );
         }
@@ -153,7 +170,7 @@ function DocumentPreviewModal({
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [applicationId, fallbackContentType, locale, memberDocumentId, target]);
+  }, [applicationId, fallbackContentType, memberDocumentId, previewAsPdf, target]);
 
   const onDownload = useCallback(async () => {
     try {
@@ -168,15 +185,9 @@ function DocumentPreviewModal({
           : await fetchSummaryPdfBlob(applicationId, "attachment");
       triggerBlobDownload(blob, filename);
     } catch (e) {
-      setError(
-        formatAdminFetchError(
-          e,
-          locale,
-          locale === "fr" ? "Échec du téléchargement" : "Download failed"
-        )
-      );
+      setError(formatAdminFetchError(e, locale, t("docDownloadFailed")));
     }
-  }, [applicationId, fallbackContentType, filename, locale, target]);
+  }, [applicationId, fallbackContentType, filename, locale, t, target]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -233,13 +244,13 @@ function DocumentPreviewModal({
               onClick={() => void onDownload()}
               className={adminUi.btnSecondary + " !px-3 !py-1.5 !text-xs"}
             >
-              Télécharger
+              {t("docDownload")}
             </button>
             <button
               type="button"
               onClick={onClose}
               className="rounded px-2 py-1 text-lg leading-none text-[var(--ml-steel)] hover:bg-[var(--ml-paper)]"
-              aria-label="Fermer"
+              aria-label={t("docClose")}
             >
               ×
             </button>
@@ -247,7 +258,7 @@ function DocumentPreviewModal({
         </div>
         <div className="flex min-h-[50vh] flex-1 items-center justify-center overflow-auto bg-[var(--ml-paper)] p-4">
           {loading ? (
-            <p className={adminUi.empty}>Chargement…</p>
+            <p className={adminUi.empty}>{t("loading")}</p>
           ) : error ? (
             <p className={`${adminUi.alertError} max-w-md text-center`}>{error}</p>
           ) : blobUrl && previewAsImage ? (
@@ -257,19 +268,19 @@ function DocumentPreviewModal({
               alt={target.title}
               className="max-h-[75vh] max-w-full rounded shadow-sm"
             />
-          ) : blobUrl && previewAsPdf ? (
-            <object
-              data={blobUrl}
-              type="application/pdf"
-              className="h-[75vh] w-full rounded border border-[var(--ml-line)] bg-white"
-            >
-              <p className={`${adminUi.empty} p-4 text-center`}>
-                Aperçu PDF indisponible dans ce navigateur. Utilisez Télécharger.
-              </p>
-            </object>
+          ) : pdfData && previewAsPdf && !pdfFailed ? (
+            <PdfCanvasPreview
+              data={pdfData}
+              loadingLabel={t("loading")}
+              onFailed={() => setPdfFailed(true)}
+            />
+          ) : pdfFailed ? (
+            <p className={`${adminUi.empty} max-w-md text-center`}>
+              {t("docPreviewPdfFailed")}
+            </p>
           ) : blobUrl ? (
-            <p className={adminUi.empty}>
-              Aperçu non disponible pour ce type de fichier. Utilisez Télécharger.
+            <p className={`${adminUi.empty} max-w-md text-center`}>
+              {t("docPreviewUnsupported")}
             </p>
           ) : null}
         </div>
@@ -436,13 +447,7 @@ export default function ApplicationDocuments({
       );
       triggerBlobDownload(blob, document.original_filename);
     } catch (e) {
-      setError(
-        formatAdminFetchError(
-          e,
-          locale,
-          locale === "fr" ? "Échec du téléchargement" : "Download failed"
-        )
-      );
+      setError(formatAdminFetchError(e, locale, t("docDownloadFailed")));
     } finally {
       setBusyKey(null);
     }
@@ -455,13 +460,7 @@ export default function ApplicationDocuments({
       const blob = await fetchSummaryPdfBlob(applicationId, "attachment");
       triggerBlobDownload(blob, "application_summary.pdf");
     } catch (e) {
-      setError(
-        formatAdminFetchError(
-          e,
-          locale,
-          locale === "fr" ? "Échec du téléchargement" : "Download failed"
-        )
-      );
+      setError(formatAdminFetchError(e, locale, t("docDownloadFailed")));
     } finally {
       setBusyKey(null);
     }
@@ -474,15 +473,7 @@ export default function ApplicationDocuments({
       await regenerateApplicationSummary(applicationId);
       onSummaryRegenerated?.();
     } catch (e) {
-      setError(
-        formatAdminFetchError(
-          e,
-          locale,
-          locale === "fr"
-            ? "Échec de la génération du résumé"
-            : "Could not regenerate the summary"
-        )
-      );
+      setError(formatAdminFetchError(e, locale, t("docSummaryRegenFailed")));
     } finally {
       setRegeneratingSummary(false);
     }
@@ -495,9 +486,7 @@ export default function ApplicationDocuments({
 
   return (
     <>
-      <p className="text-xs text-[var(--ml-steel)]">
-        Les fichiers sont chargés depuis Dropbox à la demande (aperçu ou téléchargement).
-      </p>
+      <p className="text-xs text-[var(--ml-steel)]">{t("docFilesFromDropbox")}</p>
 
       {error ? <p className={`${adminUi.alertError} mt-3`}>{error}</p> : null}
       {opsSuccess ? (
@@ -649,14 +638,14 @@ export default function ApplicationDocuments({
 
       {dropboxDossierReady && !summaryPdfAvailable ? (
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <p className={adminUi.empty}>Le résumé PDF n&apos;a pas encore été généré.</p>
+          <p className={adminUi.empty}>{t("docSummaryMissing")}</p>
           <button
             type="button"
             disabled={regeneratingSummary}
             onClick={() => void onRegenerateSummary()}
             className={adminUi.btnSecondary + " !px-3 !py-1.5 !text-xs"}
           >
-            {regeneratingSummary ? "Génération…" : "Générer le résumé PDF"}
+            {regeneratingSummary ? t("docSummaryGenerating") : t("docSummaryGenerate")}
           </button>
         </div>
       ) : null}
@@ -666,18 +655,18 @@ export default function ApplicationDocuments({
         <table className={adminUi.table}>
           <thead>
             <tr>
-              <th>Membre</th>
-              <th>Type</th>
-              <th>Fichier</th>
-              <th>Taille</th>
-              <th className="text-right">Actions</th>
+              <th>{t("docColMember")}</th>
+              <th>{t("docColType")}</th>
+              <th>{t("docColFile")}</th>
+              <th>{t("docColSize")}</th>
+              <th className="text-right">{t("docColActions")}</th>
             </tr>
           </thead>
           <tbody>
             {summaryPdfAvailable ? (
               <tr>
-                <td>Dossier</td>
-                <td>Résumé</td>
+                <td>{t("docSummaryMember")}</td>
+                <td>{t("docSummaryType")}</td>
                 <td className="text-[var(--ml-steel)]">application_summary.pdf</td>
                 <td className="text-[var(--ml-steel)]">—</td>
                 <td className="text-right">
@@ -688,7 +677,7 @@ export default function ApplicationDocuments({
                         setPreviewQueue([
                           {
                             kind: "summary",
-                            title: "Résumé du dossier",
+                            title: t("docSummaryTitle"),
                             filename: "application_summary.pdf",
                             contentType: "application/pdf",
                           },
@@ -697,7 +686,7 @@ export default function ApplicationDocuments({
                       }}
                       className={adminUi.link + " text-xs font-medium"}
                     >
-                      Aperçu
+                      {t("docPreview")}
                     </button>
                     <button
                       type="button"
@@ -705,7 +694,7 @@ export default function ApplicationDocuments({
                       onClick={() => void onDownloadSummary()}
                       className={adminUi.link + " text-xs font-medium disabled:opacity-50"}
                     >
-                      {busyKey === "summary" ? "…" : "Télécharger"}
+                      {busyKey === "summary" ? "…" : t("docDownload")}
                     </button>
                   </div>
                 </td>
@@ -746,7 +735,7 @@ export default function ApplicationDocuments({
                           }}
                           className={adminUi.link + " text-xs font-medium"}
                         >
-                          Aperçu
+                          {t("docPreview")}
                         </button>
                         <button
                           type="button"
@@ -754,7 +743,7 @@ export default function ApplicationDocuments({
                           onClick={() => void onDownloadMember(document)}
                           className={adminUi.link + " text-xs font-medium disabled:opacity-50"}
                         >
-                          {busyKey === key ? "…" : "Télécharger"}
+                          {busyKey === key ? "…" : t("docDownload")}
                         </button>
                       </div>
                     </td>
@@ -768,7 +757,7 @@ export default function ApplicationDocuments({
       ) : null}
 
       {!summaryPdfAvailable && !hasMemberDocs && dropboxDossierReady ? (
-        <p className={`${adminUi.empty} mt-4`}>Aucun document membre pour cette demande.</p>
+        <p className={`${adminUi.empty} mt-4`}>{t("docNoneMembers")}</p>
       ) : null}
 
       {preview ? (
