@@ -7,6 +7,8 @@ export const messages = {
     subtitleFromListing: "Fill in the required fields.",
     stepBuilding: "Building",
     stepUnit: "Unit",
+    stepContact: "Contact",
+    stepDocuments: "Documents",
     stepPersonal: "Personal",
     stepAddresses: "Address",
     stepHousing: "Housing",
@@ -16,7 +18,19 @@ export const messages = {
     noBuildings: "No apartments are available right now. Please check back soon.",
     selectBuilding: "Choose a building",
     selectUnit: "Choose an apartment",
+    contactInfo: "Your contact details",
+    contactInfoHint:
+      "We only need your name, email, and phone for now so we can reach you if you do not finish.",
+    documentsGateTitle: "ID and payslip",
+    documentsGateHint:
+      "Upload a real photo of your ID and a recent payslip. You cannot continue until both are accepted.",
+    documentsGateBlocked:
+      "We could not verify your ID or payslip. Please contact us if you are having trouble.",
+    documentsGateContactUs: "Contact us",
+    earlyPayslipHint:
+      "Upload a clear photo or PDF of a recent payslip. Bank statements are not enough on this step.",
     personalInfo: "Personal information",
+    personalDetailsHint: "Date of birth and optional social profiles.",
     givenName: "Given name",
     familyName: "Family name",
     dateOfBirth: "Date of birth",
@@ -307,7 +321,9 @@ export const messages = {
     addGuarantorSubtitle:
       "Application #{id} · {building}, unit {unit} — only this step is open.",
     addGuarantorIntro:
-      "Credit could not be approved as-is. Add a guarantor below. You cannot change the rest of this application here — only the guarantor contact. They will get an email to complete their section.",
+      "Credit could not be approved as-is. Add a guarantor below on this same application — do not start a new application from the listings page. You cannot change the rest of this file here; only the guarantor contact. They will get an email to complete their section.",
+    addGuarantorDoNotRestart:
+      "Important: do not open /apply or start a new application. This link updates application #{id} only.",
     addGuarantorSubmit: "Send the guarantor invite",
     addGuarantorSubmitting: "Sending…",
     addGuarantorSuccessTitle: "Guarantor invite sent",
@@ -362,6 +378,8 @@ export const messages = {
     subtitleFromListing: "Remplissez les champs requis.",
     stepBuilding: "Immeuble",
     stepUnit: "Logement",
+    stepContact: "Coordonnées",
+    stepDocuments: "Documents",
     stepPersonal: "Personnel",
     stepAddresses: "Adresse",
     stepHousing: "Logement",
@@ -372,7 +390,19 @@ export const messages = {
       "Aucun logement disponible pour le moment. Revenez un peu plus tard.",
     selectBuilding: "Choisir un immeuble",
     selectUnit: "Choisir un appartement",
+    contactInfo: "Vos coordonnées",
+    contactInfoHint:
+      "Nous avons seulement besoin de votre nom, courriel et téléphone pour l’instant, afin de vous joindre si vous ne terminez pas.",
+    documentsGateTitle: "Pièce d’identité et bulletin de paie",
+    documentsGateHint:
+      "Téléversez une vraie photo de votre pièce d’identité et un bulletin de paie récent. Vous ne pourrez pas continuer tant que les deux ne sont pas acceptés.",
+    documentsGateBlocked:
+      "Nous n’avons pas pu vérifier votre pièce d’identité ou votre bulletin de paie. Communiquez avec nous si vous avez des difficultés.",
+    documentsGateContactUs: "Nous joindre",
+    earlyPayslipHint:
+      "Téléversez une photo claire ou un PDF d’un bulletin de paie récent. Un relevé bancaire ne suffit pas à cette étape.",
     personalInfo: "Renseignements personnels",
+    personalDetailsHint: "Date de naissance et profils sociaux facultatifs.",
     givenName: "Prénom",
     familyName: "Nom de famille",
     dateOfBirth: "Date de naissance",
@@ -675,7 +705,9 @@ export const messages = {
     addGuarantorSubtitle:
       "Demande #{id} · {building}, logement {unit} — seule cette étape est ouverte.",
     addGuarantorIntro:
-      "Le crédit n'a pas pu être approuvé en l'état. Ajoutez un garant ci-dessous. Vous ne pouvez pas modifier le reste de la demande ici — seulement le contact du garant. Il recevra un courriel pour compléter sa section.",
+      "Le crédit n'a pas pu être approuvé en l'état. Ajoutez un garant ci-dessous sur cette même demande — ne recommencez pas une nouvelle demande depuis les annonces. Vous ne pouvez pas modifier le reste du dossier ici; seulement le contact du garant. Il recevra un courriel pour compléter sa section.",
+    addGuarantorDoNotRestart:
+      "Important : n’ouvrez pas /apply et ne démarrez pas une nouvelle demande. Ce lien met à jour uniquement la demande #{id}.",
     addGuarantorSubmit: "Envoyer l'invitation au garant",
     addGuarantorSubmitting: "Envoi…",
     addGuarantorSuccessTitle: "Invitation envoyée au garant",

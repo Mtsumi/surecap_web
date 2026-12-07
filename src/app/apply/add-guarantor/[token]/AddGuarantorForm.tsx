@@ -152,7 +152,13 @@ export default function AddGuarantorForm({ token }: { token: string }) {
         </div>
       </div>
 
-      <p className="text-sm text-[#57534e]">{t(locale, "addGuarantorIntro")}</p>
+      <p className="rounded border border-[#f5e6c8] bg-[#fffbeb] px-4 py-3 text-sm font-medium text-[#92400e]">
+        {t(locale, "addGuarantorDoNotRestart").replace(
+          "{id}",
+          String(context.application_id)
+        )}
+      </p>
+      <p className="mt-4 text-sm text-[#57534e]">{t(locale, "addGuarantorIntro")}</p>
 
       {error ? (
         <p className="mt-4 rounded border border-[#e7c4c4] bg-[#fdf5f5] px-4 py-3 text-sm text-[#7f1d1d]">

@@ -83,6 +83,8 @@ type Props = (MemberMode | InviteMode) & {
    * When set with requireAdditionalProof, proof_of_income renders here via portal.
    */
   additionalProofHost?: HTMLElement | null;
+  /** Early apply gate: only the first payslip slot, no employment picker. */
+  earlyPayslipOnly?: boolean;
 };
 
 function documentsEqual(a: MemberDocument[], b: MemberDocument[]): boolean {
@@ -104,6 +106,7 @@ export default function StepIncomeUpload(props: Props) {
     householdHasGuarantor = null,
     requireAdditionalProof = false,
     additionalProofHost = null,
+    earlyPayslipOnly = false,
   } = props;
   const incomeOptions = { requireAdditionalProof };
   const isMember = props.mode === "member";
@@ -288,7 +291,9 @@ export default function StepIncomeUpload(props: Props) {
     onEmploymentTypeChange(nextType);
   };
 
-  const mainSlots = mainIncomeDocumentSlots(employmentType);
+  const mainSlots = earlyPayslipOnly
+    ? (["pay_slip_1"] as const)
+    : mainIncomeDocumentSlots(employmentType);
   const switchingType = busySlot === "employment_type";
   const incomeDocTypes = documents
     .filter((doc) => INCOME_DOCUMENT_TYPES.has(doc.document_type))
@@ -424,40 +429,44 @@ export default function StepIncomeUpload(props: Props) {
       <h3 className="text-sm font-medium text-[#1a3d22]">
         {t(
           locale,
-          employmentRequiresIncome(employmentType)
+          earlyPayslipOnly
             ? "incomeDocumentsTitle"
-            : "incomeEmploymentTitle"
+            : employmentRequiresIncome(employmentType)
+              ? "incomeDocumentsTitle"
+              : "incomeEmploymentTitle"
         )}
       </h3>
-      {employmentRequiresIncome(employmentType) ? (
+      {earlyPayslipOnly || employmentRequiresIncome(employmentType) ? (
         <p className="mt-1 text-sm leading-relaxed text-[#57534e]">
-          {t(locale, "incomeDocumentsHint")}
+          {t(locale, earlyPayslipOnly ? "earlyPayslipHint" : "incomeDocumentsHint")}
         </p>
       ) : null}
 
-      <label className="mt-4 block text-sm text-[#57534e]">
-        {t(locale, "employmentType")}
-        <select
-          value={employmentType}
-          disabled={switchingType}
-          onChange={(e) => {
-            void handleEmploymentTypeChange(e.target.value as EmploymentType);
-          }}
-          className="mt-1 w-full rounded border border-[#e7e0d5] bg-white px-3 py-2.5 text-base text-[#292524] outline-none focus:border-[#3d5a45] disabled:opacity-60"
-        >
-          <option value="employed">{t(locale, "employmentEmployed")}</option>
-          <option value="self_employed">{t(locale, "employmentSelfEmployed")}</option>
-          <option value="other">{t(locale, "employmentOther")}</option>
-          {showNoIncomeOption ? (
-            <option value="no_income">{t(locale, "employmentNoIncome")}</option>
-          ) : null}
-          {showGuarantorPaysOption ? (
-            <option value="guarantor_pays">{t(locale, "employmentGuarantorPays")}</option>
-          ) : null}
-        </select>
-      </label>
+      {!earlyPayslipOnly ? (
+        <label className="mt-4 block text-sm text-[#57534e]">
+          {t(locale, "employmentType")}
+          <select
+            value={employmentType}
+            disabled={switchingType}
+            onChange={(e) => {
+              void handleEmploymentTypeChange(e.target.value as EmploymentType);
+            }}
+            className="mt-1 w-full rounded border border-[#e7e0d5] bg-white px-3 py-2.5 text-base text-[#292524] outline-none focus:border-[#3d5a45] disabled:opacity-60"
+          >
+            <option value="employed">{t(locale, "employmentEmployed")}</option>
+            <option value="self_employed">{t(locale, "employmentSelfEmployed")}</option>
+            <option value="other">{t(locale, "employmentOther")}</option>
+            {showNoIncomeOption ? (
+              <option value="no_income">{t(locale, "employmentNoIncome")}</option>
+            ) : null}
+            {showGuarantorPaysOption ? (
+              <option value="guarantor_pays">{t(locale, "employmentGuarantorPays")}</option>
+            ) : null}
+          </select>
+        </label>
+      ) : null}
 
-      {!employmentRequiresIncome(employmentType) ? (
+      {!earlyPayslipOnly && !employmentRequiresIncome(employmentType) ? (
         <p className="mt-4 text-sm leading-relaxed text-[#57534e]">
           {t(
             locale,
