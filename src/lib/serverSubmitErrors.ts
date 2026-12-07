@@ -86,6 +86,9 @@ function applyStepToInviteStep(
   if (step === "other") {
     return "references";
   }
+  if (step === "contact" || step === "documents") {
+    return "personal";
+  }
   if (step === "housing") {
     if (role === "guarantor") return "personal";
     if (fieldErrors.lease_in_name) return "addresses";
