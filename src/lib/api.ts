@@ -208,16 +208,20 @@ export class ApiError extends Error {
   readonly validationErrors: ApiValidationErrorItem[];
   /** HTTP status code, 0 when unknown. */
   readonly status: number;
+  /** Envelope ``data`` when the API returns structured error details. */
+  readonly data: unknown;
 
   constructor(
     message: string,
     validationErrors: ApiValidationErrorItem[] = [],
-    status = 0
+    status = 0,
+    data: unknown = undefined
   ) {
     super(message);
     this.name = "ApiError";
     this.validationErrors = validationErrors;
     this.status = status;
+    this.data = data;
   }
 }
 
@@ -289,7 +293,8 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError(
       body?.message || res.statusText,
       extractValidationErrors(body?.data),
-      res.status
+      res.status,
+      body?.data
     );
   }
 

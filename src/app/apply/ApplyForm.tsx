@@ -9,6 +9,7 @@ import PhoneField from "./PhoneField";
 import StepDocumentUpload from "./StepDocumentUpload";
 import StepIncomeUpload from "./StepIncomeUpload";
 import {
+  ApiError,
   ApplicationSubmit,
   Building,
   type CreditConsent,
@@ -25,6 +26,7 @@ import {
   updateApplication,
 } from "@/lib/api";
 import { formatClientFetchError } from "@/lib/clientFetchError";
+import { PUBLIC_CONTACT_EMAIL } from "@/lib/publicContact";
 import {
   addressDatePayload,
   formatAddressDateRange,
@@ -126,6 +128,8 @@ const FIELD_LABEL_KEY: Record<string, MessageKey> = {
 type Step =
   | "building"
   | "unit"
+  | "contact"
+  | "documents"
   | "personal"
   | "addresses"
   | "housing"
@@ -135,6 +139,8 @@ type Step =
   | "done";
 
 const FORM_STEPS: Step[] = [
+  "contact",
+  "documents",
   "personal",
   "addresses",
   "housing",
@@ -237,6 +243,8 @@ function stepLabel(step: Step, locale: Locale): string {
   const map: Partial<Record<Step, MessageKey>> = {
     building: "stepBuilding",
     unit: "stepUnit",
+    contact: "stepContact",
+    documents: "stepDocuments",
     personal: "stepPersonal",
     addresses: "stepAddresses",
     housing: "stepHousing",
@@ -661,13 +669,13 @@ export default function ApplyForm() {
           );
           setIncludeGuarantor(saved.includeGuarantor);
           setGuarantor(saved.guarantor);
-          setStep(isFormStep(saved.step) ? saved.step : "personal");
+          setStep(isFormStep(saved.step) ? saved.step : "contact");
         } else {
           setForm(emptyForm);
           setRoommates([{ name: "", email: "" }]);
           setIncludeGuarantor(false);
           setGuarantor({ name: "", email: "", phone: "" });
-          setStep("personal");
+          setStep("contact");
           nextDraftSession = null;
         }
 
@@ -691,7 +699,7 @@ export default function ApplyForm() {
           unitId: unit.id,
           buildingId: building.id,
           step:
-            matchesBuilding && isFormStep(saved.step) ? saved.step : "personal",
+            matchesBuilding && isFormStep(saved.step) ? saved.step : "contact",
           form: matchesBuilding
             ? {
                 ...emptyForm,
@@ -856,6 +864,10 @@ export default function ApplyForm() {
   ): ApplyFieldErrors => {
     const input = validationInput();
     switch (formStep) {
+      case "contact":
+        return personalFieldErrors(input.email, form.phone);
+      case "documents":
+        return {};
       case "personal":
         return personalFieldErrors(input.email, form.phone, form.date_of_birth);
       case "addresses":
@@ -969,6 +981,20 @@ export default function ApplyForm() {
           return;
         }
         if (
+          FORM_STEPS[i] === "documents" &&
+          (!idUploadComplete(
+            idKind,
+            idDocuments.map((doc) => doc.document_type)
+          ) ||
+            !incomeDocuments.some((doc) => doc.document_type === "pay_slip_1"))
+        ) {
+          setError(t(locale, "documentsGateBlocked"));
+          setErrorStep("documents");
+          setStep("documents");
+          persistProgress("documents");
+          return;
+        }
+        if (
           FORM_STEPS[i] === "references" &&
           !incomeUploadComplete(
             form.employment_type,
@@ -1025,7 +1051,7 @@ export default function ApplyForm() {
       let nextRoommates = [{ name: "", email: "" }];
       let nextIncludeGuarantor = false;
       let nextGuarantor = { name: "", email: "", phone: "" };
-      let nextStep: Step = "personal";
+      let nextStep: Step = "contact";
 
       if (saved && saved.buildingId === selectedBuilding.id) {
         nextForm = {
@@ -1041,7 +1067,7 @@ export default function ApplyForm() {
           : [{ name: "", email: "" }];
         nextIncludeGuarantor = saved.includeGuarantor;
         nextGuarantor = saved.guarantor;
-        nextStep = isFormStep(saved.step) ? saved.step : "personal";
+        nextStep = isFormStep(saved.step) ? saved.step : "contact";
       } else {
         nextDraftSession = null;
       }
@@ -1159,8 +1185,12 @@ export default function ApplyForm() {
     const issue = findFirstValidationIssue(input);
     if (issue) {
       const errors =
-        issue.step === "personal"
-          ? personalFieldErrors(input.email, input.phone, form.date_of_birth)
+        issue.step === "contact" || issue.step === "personal"
+          ? personalFieldErrors(
+              input.email,
+              input.phone,
+              issue.step === "personal" ? form.date_of_birth : undefined
+            )
           : issue.step === "addresses"
             ? addressFieldErrors(input)
             : issue.step === "housing"
@@ -1179,9 +1209,9 @@ export default function ApplyForm() {
       )
     ) {
       setError(t(locale, "idUploadRequired"));
-      setErrorStep("personal");
-      persistProgress("personal");
-      setStep("personal");
+      setErrorStep("documents");
+      persistProgress("documents");
+      setStep("documents");
       return;
     }
     if (
@@ -1413,7 +1443,7 @@ export default function ApplyForm() {
 
       {/* Form steps use StepAlert near Continue — avoid duplicating the same banner here. */}
       {error &&
-      !["personal", "addresses", "housing", "references", "other", "review"].includes(
+      !["contact", "documents", "personal", "addresses", "housing", "references", "other", "review"].includes(
         step
       ) ? (
         <div className="mb-5 whitespace-pre-line rounded border border-[#e7c4c4] bg-[#fdf5f5] px-4 py-3 text-sm text-[#7f1d1d]">
@@ -1538,7 +1568,7 @@ export default function ApplyForm() {
         </section>
       )}
 
-      {step === "personal" && (
+      {step === "contact" && (
         <section>
           <button
             type="button"
@@ -1547,9 +1577,254 @@ export default function ApplyForm() {
           >
             ← {t(locale, "previousStep")}
           </button>
-          <h2 className="mb-5 text-base font-medium text-[#292524]">
+          <h2 className="mb-2 text-base font-medium text-[#292524]">
+            {t(locale, "contactInfo")}
+          </h2>
+          <p className="mb-5 text-sm leading-relaxed text-[#78716c]">
+            {t(locale, "contactInfoHint")}
+          </p>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (blockWithFieldErrors(personalFieldErrors(form.email, form.phone))) return;
+              if (!form.given_name.trim() || !form.family_name.trim()) {
+                setError(t(locale, "fieldRequired"));
+                return;
+              }
+              if (!draftSession) {
+                setError(t(locale, "error"));
+                return;
+              }
+              setError(null);
+              void (async () => {
+                setSubmitting(true);
+                try {
+                  await updateApplication(
+                    draftSession.applicationId,
+                    draftSession.uploadToken,
+                    {
+                      given_name: form.given_name,
+                      family_name: form.family_name,
+                      email: form.email,
+                      phone: form.phone,
+                    }
+                  );
+                  continueToStep("documents");
+                } catch (err) {
+                  if (err instanceof ApiError && err.status === 409) {
+                    const data = err.data;
+                    const url =
+                      data &&
+                      typeof data === "object" &&
+                      typeof (data as { add_guarantor_url?: unknown }).add_guarantor_url ===
+                        "string"
+                        ? (data as { add_guarantor_url: string }).add_guarantor_url
+                        : null;
+                    if (url) {
+                      window.location.assign(url);
+                      return;
+                    }
+                  }
+                  if (!applyMappedSubmitError(err)) {
+                    setError(formatClientFetchError(err, locale, t(locale, "error")));
+                  }
+                } finally {
+                  setSubmitting(false);
+                }
+              })();
+            }}
+            className="space-y-4"
+          >
+            <label className="block text-sm text-[#57534e]">
+              {t(locale, "givenName")}
+              <input
+                type="text"
+                required
+                autoComplete="given-name"
+                value={form.given_name}
+                onChange={(e) => setField("given_name", e.target.value)}
+                className={inputClass}
+              />
+            </label>
+            <label className="block text-sm text-[#57534e]">
+              {t(locale, "familyName")}
+              <input
+                type="text"
+                required
+                autoComplete="family-name"
+                value={form.family_name}
+                onChange={(e) => setField("family_name", e.target.value)}
+                className={inputClass}
+              />
+            </label>
+            <div id="apply-field-email">
+            <label className="block text-sm text-[#57534e]">
+              {t(locale, "email")}
+              <input
+                type="email"
+                required
+                autoComplete="email"
+                value={form.email}
+                onChange={(e) => setField("email", e.target.value)}
+                onBlur={() => {
+                  const code = validateEmailUniqueness(
+                    form.email,
+                    otherEmailsForPrimary(validationInput())
+                  );
+                  setFieldValidation("email", code);
+                }}
+                className={inputClassFor("email")}
+              />
+              {fieldHint("email")}
+            </label>
+            </div>
+            <div id="apply-field-phone" className="block text-sm text-[#57534e]">
+              <span className="block">{t(locale, "phone")}</span>
+              <PhoneField
+                locale={locale}
+                required
+                invalid={!!fieldErrors.phone}
+                value={form.phone}
+                onChange={(value) => {
+                  setField("phone", value);
+                  clearFieldError("phone");
+                }}
+              />
+              {fieldHint("phone")}
+            </div>
+            <StepAlert />
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full rounded bg-[#3d5a45] py-3.5 text-sm font-medium text-[#f4f1ec] transition hover:bg-[#334d3a] disabled:opacity-60"
+            >
+              {submitting ? t(locale, "loading") : t(locale, "continue")}
+            </button>
+          </form>
+        </section>
+      )}
+
+      {step === "documents" && (
+        <section>
+          <button
+            type="button"
+            onClick={backFromForm}
+            className="mb-5 text-sm text-[#57534e] underline-offset-2 hover:underline"
+          >
+            ← {t(locale, "previousStep")}
+          </button>
+          <h2 className="mb-2 text-base font-medium text-[#292524]">
+            {t(locale, "documentsGateTitle")}
+          </h2>
+          <p className="mb-5 text-sm leading-relaxed text-[#78716c]">
+            {t(locale, "documentsGateHint")}
+          </p>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const idOk = idUploadComplete(
+                idKind,
+                idDocuments.map((doc) => doc.document_type)
+              );
+              const payslipOk = incomeDocuments.some(
+                (doc) => doc.document_type === "pay_slip_1"
+              );
+              if (!idOk || !payslipOk) {
+                setError(t(locale, "documentsGateBlocked"));
+                setErrorStep("documents");
+                return;
+              }
+              setError(null);
+              continueToStep("personal");
+            }}
+            className="space-y-4"
+          >
+            {draftSession ? (
+              <StepDocumentUpload
+                mode="member"
+                locale={locale}
+                applicationId={draftSession.applicationId}
+                memberId={draftSession.memberId}
+                uploadToken={draftSession.uploadToken}
+                idKind={idKind}
+                onIdKindChange={(kind) => {
+                  setIdKind(kind);
+                  saveApplyProgress({
+                    unitId: selectedUnit!.id,
+                    buildingId: selectedBuilding!.id,
+                    step: "documents",
+                    form,
+                    roommates,
+                    includeGuarantor,
+                    guarantor,
+                    draftSession,
+                    idKind: kind,
+                    updatedAt: new Date().toISOString(),
+                  });
+                }}
+                onDocumentsChange={setIdDocuments}
+              />
+            ) : null}
+            {draftSession ? (
+              <StepIncomeUpload
+                mode="member"
+                locale={locale}
+                applicationId={draftSession.applicationId}
+                memberId={draftSession.memberId}
+                uploadToken={draftSession.uploadToken}
+                employmentType="employed"
+                onEmploymentTypeChange={() => {
+                  /* early gate locks employed for payslip slot */
+                }}
+                earlyPayslipOnly
+                showNoIncomeOption={false}
+                showGuarantorPaysOption={false}
+                onDocumentsChange={setIncomeDocuments}
+              />
+            ) : null}
+            <p className="text-sm text-[#78716c]">
+              {t(locale, "documentsGateContactUs")}:{" "}
+              <a
+                href="/support"
+                className="font-medium text-[#3d5a45] underline-offset-2 hover:underline"
+              >
+                /support
+              </a>
+              {" · "}
+              <a
+                href={`mailto:${PUBLIC_CONTACT_EMAIL}`}
+                className="font-medium text-[#3d5a45] underline-offset-2 hover:underline"
+              >
+                {PUBLIC_CONTACT_EMAIL}
+              </a>
+            </p>
+            <StepAlert />
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full rounded bg-[#3d5a45] py-3.5 text-sm font-medium text-[#f4f1ec] transition hover:bg-[#334d3a] disabled:opacity-60"
+            >
+              {submitting ? t(locale, "loading") : t(locale, "continue")}
+            </button>
+          </form>
+        </section>
+      )}
+
+      {step === "personal" && (
+        <section>
+          <button
+            type="button"
+            onClick={backFromForm}
+            className="mb-5 text-sm text-[#57534e] underline-offset-2 hover:underline"
+          >
+            ← {t(locale, "previousStep")}
+          </button>
+          <h2 className="mb-2 text-base font-medium text-[#292524]">
             {t(locale, "personalInfo")}
           </h2>
+          <p className="mb-5 text-sm leading-relaxed text-[#78716c]">
+            {t(locale, "personalDetailsHint")}
+          </p>
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -1587,28 +1862,6 @@ export default function ApplyForm() {
             }}
             className="space-y-4"
           >
-            <label className="block text-sm text-[#57534e]">
-              {t(locale, "givenName")}
-              <input
-                type="text"
-                required
-                autoComplete="given-name"
-                value={form.given_name}
-                onChange={(e) => setField("given_name", e.target.value)}
-                className={inputClass}
-              />
-            </label>
-            <label className="block text-sm text-[#57534e]">
-              {t(locale, "familyName")}
-              <input
-                type="text"
-                required
-                autoComplete="family-name"
-                value={form.family_name}
-                onChange={(e) => setField("family_name", e.target.value)}
-                className={inputClass}
-              />
-            </label>
             <div id="apply-field-date_of_birth">
             <label className="block text-sm text-[#57534e]">
               {t(locale, "dateOfBirth")}
@@ -1641,41 +1894,6 @@ export default function ApplyForm() {
               {fieldHint("date_of_birth")}
             </label>
             </div>
-            <div id="apply-field-email">
-            <label className="block text-sm text-[#57534e]">
-              {t(locale, "email")}
-              <input
-                type="email"
-                required
-                autoComplete="email"
-                value={form.email}
-                onChange={(e) => setField("email", e.target.value)}
-                onBlur={() => {
-                  const code = validateEmailUniqueness(
-                    form.email,
-                    otherEmailsForPrimary(validationInput())
-                  );
-                  setFieldValidation("email", code);
-                }}
-                className={inputClassFor("email")}
-              />
-              {fieldHint("email")}
-            </label>
-            </div>
-            <div id="apply-field-phone" className="block text-sm text-[#57534e]">
-              <span className="block">{t(locale, "phone")}</span>
-              <PhoneField
-                locale={locale}
-                required
-                invalid={!!fieldErrors.phone}
-                value={form.phone}
-                onChange={(value) => {
-                  setField("phone", value);
-                  clearFieldError("phone");
-                }}
-              />
-              {fieldHint("phone")}
-            </div>
             <label className="block text-sm text-[#57534e]">
               {t(locale, "facebookUrl")}
               <input
@@ -1696,32 +1914,6 @@ export default function ApplyForm() {
                 placeholder="https://"
               />
             </label>
-            {draftSession ? (
-              <StepDocumentUpload
-                mode="member"
-                locale={locale}
-                applicationId={draftSession.applicationId}
-                memberId={draftSession.memberId}
-                uploadToken={draftSession.uploadToken}
-                idKind={idKind}
-                onIdKindChange={(kind) => {
-                  setIdKind(kind);
-                  saveApplyProgress({
-                    unitId: selectedUnit!.id,
-                    buildingId: selectedBuilding!.id,
-                    step: "personal",
-                    form,
-                    roommates,
-                    includeGuarantor,
-                    guarantor,
-                    draftSession,
-                    idKind: kind,
-                    updatedAt: new Date().toISOString(),
-                  });
-                }}
-                onDocumentsChange={setIdDocuments}
-              />
-            ) : null}
             <StepAlert />
             <button
               type="submit"

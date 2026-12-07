@@ -35,7 +35,14 @@ export type ApplyValidationCode =
   | "pick_google_address"
   | "invite_email_mismatch";
 
-export type ApplyFormStep = "personal" | "addresses" | "housing" | "references" | "other";
+export type ApplyFormStep =
+  | "contact"
+  | "documents"
+  | "personal"
+  | "addresses"
+  | "housing"
+  | "references"
+  | "other";
 
 export type AddressDatesInput = {
   current_address: string;
@@ -513,14 +520,14 @@ export function findFirstValidationIssue(
   }
 
   const personal = validatePersonalStep(input.email);
-  if (personal) return { code: personal, step: "personal" };
+  if (personal) return { code: personal, step: "contact" };
 
-  // Phone is required on the primary personal step (blank is not OK here).
+  // Phone is required on the contact step (blank is not OK here).
   if (!input.phone.trim()) {
-    return { code: "required", step: "personal" };
+    return { code: "required", step: "contact" };
   }
   const applicantPhone = validatePhoneFormat(input.phone);
-  if (applicantPhone) return { code: applicantPhone, step: "personal" };
+  if (applicantPhone) return { code: applicantPhone, step: "contact" };
 
   const addresses = validateAddressesStep(input);
   if (addresses) return { code: addresses, step: "addresses" };
