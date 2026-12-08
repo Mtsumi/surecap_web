@@ -511,6 +511,7 @@ export type InviteContext = {
   building_address: string;
   move_in_date: string | null;
   has_guarantor: boolean;
+  identity_visited_or_met?: boolean | null;
 };
 
 export type InviteeSubmitPayload = {
@@ -563,6 +564,19 @@ export type InviteeSubmitResult = {
 
 export function fetchInvite(token: string): Promise<InviteContext> {
   return apiFetch<InviteContext>(`/applications/invites/${encodeURIComponent(token)}`);
+}
+
+export function saveInviteIdentityVisit(
+  token: string,
+  visitedOrMet: boolean
+): Promise<InviteContext> {
+  return apiFetch<InviteContext>(
+    `/applications/invites/${encodeURIComponent(token)}/identity-visit`,
+    {
+      method: "POST",
+      body: JSON.stringify({ visited_or_met: visitedOrMet }),
+    }
+  );
 }
 
 export type AddGuarantorContext = {

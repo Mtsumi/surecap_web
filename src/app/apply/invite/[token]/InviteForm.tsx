@@ -16,11 +16,16 @@ import {
   fetchInvite,
   fetchInviteCreditConsent,
   listInviteDocuments,
+  saveInviteIdentityVisit,
   signInviteCreditConsent,
   submitInvite,
 } from "@/lib/api";
 import { formatClientFetchError } from "@/lib/clientFetchError";
-import { IdDocumentKind, idUploadComplete } from "@/lib/documentUpload";
+import {
+  IdDocumentKind,
+  idUploadComplete,
+  inferIdKindFromDocumentTypes,
+} from "@/lib/documentUpload";
 import { incomeUploadComplete, parseMonthlyNetIncome, formatMonthlyNetIncome, employmentRequiresIncome, employmentRequiresGuarantor, employmentAllowsAdditionalIncome, type AdditionalIncomeKind } from "@/lib/incomeUpload";
 import { Locale, MessageKey, t } from "@/lib/i18n";
 import { useSyncedLocale } from "@/lib/useSyncedLocale";
@@ -286,10 +291,24 @@ export default function InviteForm({ token }: Props) {
         if (data.role === "guarantor") {
           try {
             const docs = await listInviteDocuments(token);
-            if (!cancelled && docs.some((doc) => doc.document_type === "selfie")) {
-              setSelfieUploaded(true);
+            if (cancelled) return;
+            const types = docs.map((doc) => doc.document_type);
+            const hasSelfie = types.includes("selfie");
+            setIdDocuments(docs);
+            setIdKind((prev) =>
+              idUploadComplete(prev, types)
+                ? prev
+                : inferIdKindFromDocumentTypes(types, prev)
+            );
+            setSelfieUploaded(hasSelfie);
+            const savedVisit = data.identity_visited_or_met;
+            if (typeof savedVisit === "boolean") {
+              setVisitedOrMet(savedVisit);
+            } else if (hasSelfie) {
+              // Selfie only required when they answered No — restore that gate.
+              setVisitedOrMet(false);
             }
-            if (!cancelled) setSelfieListFailed(false);
+            setSelfieListFailed(false);
           } catch {
             if (!cancelled) setSelfieListFailed(true);
           }
@@ -916,7 +935,15 @@ export default function InviteForm({ token }: Props) {
             inviteToken={token}
             idKind={idKind}
             onIdKindChange={setIdKind}
-            onDocumentsChange={setIdDocuments}
+            onDocumentsChange={(docs) => {
+              setIdDocuments(docs);
+              const types = docs.map((doc) => doc.document_type);
+              setIdKind((prev) =>
+                idUploadComplete(prev, types)
+                  ? prev
+                  : inferIdKindFromDocumentTypes(types, prev)
+              );
+            }}
           />
           {role === "guarantor" ? (
             <GuarantorVisitQuestion
@@ -928,10 +955,25 @@ export default function InviteForm({ token }: Props) {
               )}
               visited={visitedOrMet}
               selfieUploaded={selfieUploaded}
-              onVisited={setVisitedOrMet}
+              onVisited={(value) => {
+                setVisitedOrMet(value);
+                void saveInviteIdentityVisit(token, value)
+                  .then((updated) => {
+                    setContext(updated);
+                    if (typeof updated.identity_visited_or_met === "boolean") {
+                      setVisitedOrMet(updated.identity_visited_or_met);
+                    }
+                  })
+                  .catch(() => {
+                    /* Keep local answer; final submit still sends identity_visited_or_met. */
+                  });
+              }}
               onSelfieUploaded={(uploaded) => {
                 setSelfieUploaded(uploaded);
-                if (uploaded) setSelfieListFailed(false);
+                if (uploaded) {
+                  setSelfieListFailed(false);
+                  setVisitedOrMet((prev) => (prev === null ? false : prev));
+                }
               }}
             />
           ) : null}
