@@ -37,7 +37,10 @@ import {
   type ScreeningGlanceRow,
 } from "@/lib/screeningGlance";
 import type { ApplicationJob, ApplicationMember } from "@/lib/adminApi";
-import { startCorpiqScreening } from "@/lib/adminApi";
+import {
+  startCorpiqScreening,
+  startSoquijScreening,
+} from "@/lib/adminApi";
 import {
   fetchMemberDocumentBlob,
   triggerBlobDownload,
@@ -116,6 +119,9 @@ function copy(locale: Locale) {
       soquijOther: "Other SOQUIJ results",
       soquijStrong: "High confidence",
       soquijSurname: "Surname match",
+      soquijRerun: "Re-run SOQUIJ",
+      soquijRetryLater: "Retry later",
+      soquijRerunConfirm: "Re-run SOQUIJ for this applicant?",
       review: "Review",
       glanceCheck: "Check",
       glanceResult: "Result",
@@ -168,6 +174,9 @@ function copy(locale: Locale) {
     soquijOther: "Autres résultats SOQUIJ",
       soquijStrong: "Haute confiance",
       soquijSurname: "Nom de famille",
+      soquijRerun: "Relancer SOQUIJ",
+      soquijRetryLater: "Réessayer plus tard",
+      soquijRerunConfirm: "Relancer SOQUIJ pour ce demandeur ?",
       review: "Voir",
       glanceCheck: "Contrôle",
       glanceResult: "Résultat",
@@ -1171,6 +1180,90 @@ function CorpiqMemberControls({
   );
 }
 
+function SoquijMemberControls({
+  applicationId,
+  memberId,
+  job,
+  locale,
+  onStarted,
+}: {
+  applicationId: number;
+  memberId: number;
+  job: ApplicationJob | undefined;
+  locale: Locale;
+  onStarted?: () => void;
+}) {
+  const c = copy(locale);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const inFlight = job?.status === "pending" || job?.status === "running";
+  const failed = job?.status === "failed";
+  const payload = parseSoquijScreeningMessage(job?.message ?? null);
+  const policyBlocked = payload?.error_code === "usage_policy_block";
+  const failureCopy = formatSoquijFailure(payload, locale);
+
+  const run = async () => {
+    if (policyBlocked || !failed) return;
+    if (!window.confirm(c.soquijRerunConfirm)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await startSoquijScreening(applicationId, memberId, { force: true });
+      onStarted?.();
+    } catch (e) {
+      setError(formatAdminFetchError(e, locale));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!job) return null;
+
+  return (
+    <div className="border-b border-[var(--ml-line)] py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm font-medium text-[var(--ml-ink)]">SOQUIJ</p>
+        <div className="flex flex-wrap items-center gap-2">
+          {inFlight ? (
+            <span className="admin-status admin-status-collecting">
+              {job.status === "pending"
+                ? locale === "fr"
+                  ? "En file…"
+                  : "Queued…"
+                : locale === "fr"
+                  ? "En cours…"
+                  : "Running…"}
+            </span>
+          ) : failed ? (
+            <button
+              type="button"
+              disabled={busy || policyBlocked}
+              title={
+                policyBlocked
+                  ? locale === "fr"
+                    ? "SOQUIJ a bloqué cette recherche. Attendez quelques heures avant de réessayer."
+                    : "SOQUIJ blocked this search. Wait a few hours before retrying."
+                  : undefined
+              }
+              className={`${adminUi.btnSecondary} disabled:opacity-50`}
+              onClick={() => void run()}
+            >
+              {policyBlocked ? c.soquijRetryLater : c.soquijRerun}
+            </button>
+          ) : null}
+        </div>
+      </div>
+      {failed && failureCopy ? (
+        <div className={`${adminUi.alertWarn} mt-2 space-y-1`}>
+          <p className="font-medium">{failureCopy.title}</p>
+          <p className="text-sm">{failureCopy.detail}</p>
+        </div>
+      ) : null}
+      {error ? <p className={`${adminUi.alertError} mt-2`}>{error}</p> : null}
+    </div>
+  );
+}
+
 export default function ScreeningJobs({
   jobs,
   jobMemberLabel,
@@ -1181,6 +1274,7 @@ export default function ScreeningJobs({
   applicationId,
   isSuperAdmin = false,
   onCorpiqStarted,
+  onSoquijStarted,
 }: {
   jobs: ApplicationJob[];
   jobMemberLabel: (memberId: number) => string;
@@ -1192,6 +1286,7 @@ export default function ScreeningJobs({
   applicationId?: number;
   isSuperAdmin?: boolean;
   onCorpiqStarted?: (memberId: number) => void;
+  onSoquijStarted?: (memberId: number) => void;
 }) {
   const { locale } = useAdminLocaleContext();
   const c = copy(locale);
@@ -1298,6 +1393,25 @@ export default function ScreeningJobs({
                 onStarted={
                   onCorpiqStarted
                     ? () => onCorpiqStarted(memberId)
+                    : undefined
+                }
+              />
+            ) : null}
+            {isSuperAdmin && applicationId ? (
+              <SoquijMemberControls
+                applicationId={applicationId}
+                memberId={memberId}
+                job={
+                  jobs.find(
+                    (job) =>
+                      job.application_member_id === memberId &&
+                      job.job_type === "soquij_screening"
+                  ) ?? memberJobs.find((job) => job.job_type === "soquij_screening")
+                }
+                locale={locale}
+                onStarted={
+                  onSoquijStarted
+                    ? () => onSoquijStarted(memberId)
                     : undefined
                 }
               />

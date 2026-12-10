@@ -366,6 +366,10 @@ export default function ApplicationDetailPage() {
   const [corpiqWatchMemberId, setCorpiqWatchMemberId] = useState<number | null>(
     null
   );
+  const [soquijWatchUntil, setSoquijWatchUntil] = useState(0);
+  const [soquijWatchMemberId, setSoquijWatchMemberId] = useState<number | null>(
+    null
+  );
 
   const load = () => {
     Promise.all([getApplication(id), getApplicationJobs(id)])
@@ -398,10 +402,20 @@ export default function ApplicationDetailPage() {
       (job.status === "pending" || job.status === "running")
   );
   const corpiqWatchActive = corpiqWatchUntil > Date.now();
-  const shouldPollCorpiq = corpiqInFlight || corpiqWatchActive;
+  const soquijInFlight = jobs.some(
+    (job) =>
+      job.job_type === "soquij_screening" &&
+      (job.status === "pending" || job.status === "running")
+  );
+  const soquijWatchActive = soquijWatchUntil > Date.now();
+  const shouldPollScreenings =
+    corpiqInFlight ||
+    corpiqWatchActive ||
+    soquijInFlight ||
+    soquijWatchActive;
 
   useEffect(() => {
-    if (!shouldPollCorpiq || !Number.isFinite(id)) return;
+    if (!shouldPollScreenings || !Number.isFinite(id)) return;
     const refreshJobs = () => {
       getApplicationJobs(id)
         .then((next) => {
@@ -420,17 +434,44 @@ export default function ApplicationDetailPage() {
               setCorpiqWatchMemberId(null);
             }
           }
+          if (soquijWatchMemberId != null) {
+            const soquij = next.find(
+              (j) =>
+                j.job_type === "soquij_screening" &&
+                j.application_member_id === soquijWatchMemberId
+            );
+            if (
+              soquij &&
+              (soquij.status === "completed" || soquij.status === "failed")
+            ) {
+              setSoquijWatchUntil(0);
+              setSoquijWatchMemberId(null);
+            }
+          }
         })
         .catch(() => undefined);
     };
     refreshJobs();
     const timer = window.setInterval(refreshJobs, 3000);
     return () => window.clearInterval(timer);
-  }, [id, shouldPollCorpiq, corpiqWatchUntil, corpiqWatchMemberId]);
+  }, [
+    id,
+    shouldPollScreenings,
+    corpiqWatchUntil,
+    corpiqWatchMemberId,
+    soquijWatchUntil,
+    soquijWatchMemberId,
+  ]);
 
   const onCorpiqStarted = (memberId: number) => {
     setCorpiqWatchMemberId(memberId);
     setCorpiqWatchUntil(Date.now() + 120_000);
+    load();
+  };
+
+  const onSoquijStarted = (memberId: number) => {
+    setSoquijWatchMemberId(memberId);
+    setSoquijWatchUntil(Date.now() + 120_000);
     load();
   };
 
@@ -1207,6 +1248,7 @@ export default function ApplicationDetailPage() {
             applicationId={id}
             isSuperAdmin={isSuperAdmin}
             onCorpiqStarted={onCorpiqStarted}
+            onSoquijStarted={onSoquijStarted}
             householdAffordability={app.household_affordability}
             jobMemberLabel={jobMemberLabel}
             docsAnchor="#documents-section"
