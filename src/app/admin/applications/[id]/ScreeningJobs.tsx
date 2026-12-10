@@ -54,7 +54,7 @@ import { adminUi } from "@/lib/adminUi";
 import { formatAdminFetchError } from "@/lib/adminFetchError";
 import type { Locale } from "@/lib/i18n";
 import { useAdminLocaleContext } from "../../AdminLocaleContext";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 function jobStatusClass(status: string): string {
   switch (status) {
@@ -1200,10 +1200,23 @@ function SoquijMemberControls({
   const failed = job?.status === "failed";
   const payload = parseSoquijScreeningMessage(job?.message ?? null);
   const policyBlocked = payload?.error_code === "usage_policy_block";
+  const cooldownUntil = payload?.cooldown_until
+    ? payload.cooldown_until * 1000
+    : job?.updated_at
+      ? Date.parse(job.updated_at) + 2 * 60 * 60 * 1000
+      : null;
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!policyBlocked || cooldownUntil == null || cooldownUntil <= Date.now()) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [policyBlocked, cooldownUntil]);
+  const cooldownActive =
+    policyBlocked && (cooldownUntil == null || now < cooldownUntil);
   const failureCopy = formatSoquijFailure(payload, locale);
 
   const run = async () => {
-    if (policyBlocked || !failed) return;
+    if (cooldownActive || !failed) return;
     if (!window.confirm(c.soquijRerunConfirm)) return;
     setBusy(true);
     setError(null);
@@ -1237,9 +1250,9 @@ function SoquijMemberControls({
           ) : failed ? (
             <button
               type="button"
-              disabled={busy || policyBlocked}
+              disabled={busy || cooldownActive}
               title={
-                policyBlocked
+                cooldownActive
                   ? locale === "fr"
                     ? "SOQUIJ a bloqué cette recherche. Attendez quelques heures avant de réessayer."
                     : "SOQUIJ blocked this search. Wait a few hours before retrying."
@@ -1248,7 +1261,7 @@ function SoquijMemberControls({
               className={`${adminUi.btnSecondary} disabled:opacity-50`}
               onClick={() => void run()}
             >
-              {policyBlocked ? c.soquijRetryLater : c.soquijRerun}
+              {cooldownActive ? c.soquijRetryLater : c.soquijRerun}
             </button>
           ) : null}
         </div>
