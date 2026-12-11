@@ -909,6 +909,8 @@ export type SoquijScreeningPayload = {
   error_code?: string;
   stage_label?: string;
   error?: string;
+  cooldown_until?: number;
+  cooldown_seconds_remaining?: number;
 };
 
 /** Fields that must be a string (or absent) in a SOQUIJ payload. */
