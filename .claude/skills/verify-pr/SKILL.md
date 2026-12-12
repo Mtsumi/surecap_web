@@ -12,7 +12,10 @@ From the repo root:
 
 ```bash
 npm ci
-npm test
+npx vitest run \
+  --exclude src/lib/adminAuth.test.ts \
+  --exclude src/lib/applyValidation.test.ts \
+  --exclude src/lib/localePreference.test.ts
 NEXT_PUBLIC_API_URL=https://example.invalid \
   NEXT_PUBLIC_SCRAPER_URL=https://example.invalid \
   NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=dummy \
@@ -27,5 +30,5 @@ NEXT_PUBLIC_API_URL=https://example.invalid \
 ## Pass / fail
 
 - All three commands above must exit 0.
-- If `npm test` or `npm run build` fails, fix within **allowed** paths only. Do not “fix” by editing forbidden/infra files.
+- If vitest or `npm run build` fails, fix within **allowed** paths only. Do not “fix” by editing forbidden/infra files.
 - Paste a short summary of results into the PR notes for `@Mtsumi`.

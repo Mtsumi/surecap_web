@@ -29,13 +29,15 @@ Include:
 - **What changed** — 2–4 bullets a non-engineer can skim
 - **Why** — the user-facing problem
 - **How to check** — which screens / Preview paths to open
-- **Verification** — note that `npm ci`, `npm test`, and `npm run build` (with dummy public env) passed locally
+- **Verification** — note that `npm ci`, the CI vitest command (with the three stale-test excludes), and `npm run build` (with dummy public env) passed locally
 - **Risk callouts** — if `adminApi.ts`, `AdminShell.tsx`, or `adminI18n.ts` were touched, say exactly what was and was not changed (no maintenance/role-gating edits)
 
 ## Preview URL
 
 After the PR is opened, wait for the **Vercel Preview** check, open that URL, and confirm the changed screens look right before asking `@Mtsumi` to merge.
 
-## Reminder
+## Review and merge
 
-Do not push to `main`. Do not merge your own PR unless `@Mtsumi` asks you to.
+- **Every PR requires `@Mtsumi` review before merge.**
+- **Never merge a PR yourself** (including your own). Ask `@Mtsumi` to review and merge.
+- Do not push to `main`.

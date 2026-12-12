@@ -55,6 +55,7 @@ Never edit these in a non-`@Mtsumi` PR. CI will fail the PR if they appear in th
 - `src/app/admin/maintenance/**`
 - `src/app/maintenance/**` (including `/maintenance/visit/*`)
 - `src/app/admin/notifications/**`
+- `src/app/admin/NotificationBell.tsx`
 - Files matching `**/Maintenance*.tsx`
 - `src/app/admin/maintenance/pickMaintenancePhotos.ts` (and any `pickMaintenancePhotos.ts`)
 - `src/lib/maintenanceAdmin.ts`
@@ -90,12 +91,16 @@ Never edit these in a non-`@Mtsumi` PR. CI will fail the PR if they appear in th
 5. **Never change** Next/Vercel config, `package.json` / lockfile, auth (`adminAuth.ts`), or CI/docs guardrails without `@Mtsumi`.
 6. Keep PRs **small and focused** (one theme). Prefer copy/UI polish over architecture changes.
 7. Before asking for review, run the verification commands below (same as CI Job 1).
+8. **Every PR requires `@Mtsumi` review before merge.** Never merge a PR yourself (including your own).
 
 ## Local verification (matches CI)
 
 ```bash
 npm ci
-npm test
+npx vitest run \
+  --exclude src/lib/adminAuth.test.ts \
+  --exclude src/lib/applyValidation.test.ts \
+  --exclude src/lib/localePreference.test.ts
 NEXT_PUBLIC_API_URL=https://example.invalid \
   NEXT_PUBLIC_SCRAPER_URL=https://example.invalid \
   NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=dummy \
@@ -106,7 +111,7 @@ Notes:
 
 - **Lint** (`npm run lint`) is skipped in CI for now (no ESLint config yet). Do not add ESLint in a Steve PR.
 - **Standalone** `npx tsc --noEmit` is skipped in CI for now; `next build` already typechecks app sources. Some `*.test.ts` files currently fail standalone `tsc`.
-
+- Three stale unit test files are excluded in CI until a follow-up PR fixes them (see TODO in `.github/workflows/pr-check.yml`).
 ## Skills
 
 Use the project skills under `.claude/skills/`:

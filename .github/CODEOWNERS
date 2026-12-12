@@ -6,6 +6,7 @@
 /src/app/admin/maintenance/ @Mtsumi
 /src/app/maintenance/ @Mtsumi
 /src/app/admin/notifications/ @Mtsumi
+/src/app/admin/NotificationBell.tsx @Mtsumi
 **/Maintenance*.tsx @Mtsumi
 **/pickMaintenancePhotos.ts @Mtsumi
 /src/lib/maintenanceAdmin.ts @Mtsumi
