@@ -1,11 +1,13 @@
-# CLAUDE.md — SureCap Web (`surecap_web`)
+# CLAUDE.md - Montreal Living web (`surecap_web`)
 
 Guidance for Claude Code (and other AI assistants) working in this repo.
 Audience: non-technical cofounder (Steve) making **onboarding, public listings, and admin applications UI** improvements via PRs.
 
+Repo folder/GitHub name `surecap_web` is a legacy internal name; the product is **Montreal Living**.
+
 ## Repo overview
 
-Next.js 14 (App Router) frontend for Montreal Living / SureCap.
+Next.js 14 (App Router) frontend for **Montreal Living**.
 
 | Surface | What it is | Who may change it via PR |
 |---------|------------|--------------------------|
@@ -16,7 +18,7 @@ Next.js 14 (App Router) frontend for Montreal Living / SureCap.
 | Rental Insights | Market comps + scraper proxies | **@Mtsumi only** |
 | Auth, package/lockfile, Next/Vercel config, this file, CI | Shared / infra | **@Mtsumi only** |
 
-Backend API lives in a separate repo: [surecap_dossier_search](https://github.com/Mtsumi/surecap_dossier_search).
+Backend API lives in a separate repo: [surecap_dossier_search](https://github.com/Mtsumi/surecap_dossier_search) (legacy internal repo name).
 
 ## Allowed paths (Steve / Claude Code)
 
@@ -92,6 +94,7 @@ Never edit these in a non-`@Mtsumi` PR. CI will fail the PR if they appear in th
 6. Keep PRs **small and focused** (one theme). Prefer copy/UI polish over architecture changes.
 7. Before asking for review, run the verification commands below (same as CI Job 1).
 8. **Every PR requires `@Mtsumi` review before merge.** Never merge a PR yourself (including your own).
+9. SureCap is a customer, not the product name; never write "SureCap" in user-facing UI copy, emails, or docs, always use **Montreal Living**.
 
 ## Local verification (matches CI)
 

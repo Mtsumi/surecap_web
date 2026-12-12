@@ -1,8 +1,10 @@
-# surecap_web
+# Montreal Living web (`surecap_web`)
 
-Next.js 14 (App Router) frontend for **Montreal Living / SureCap**: applicant onboarding, public listings, janitor review, and admin UI.
+Next.js 14 (App Router) frontend for **Montreal Living**: applicant onboarding, public listings, janitor review, and admin UI.
 
-**Backend API:** [surecap_dossier_search](https://github.com/Mtsumi/surecap_dossier_search) (separate repo)
+Repo folder/GitHub name `surecap_web` is a legacy internal name; the product is **Montreal Living**.
+
+**Backend API:** [surecap_dossier_search](https://github.com/Mtsumi/surecap_dossier_search) (separate repo; legacy internal name)
 
 AI-assisted contributors: start with [`CLAUDE.md`](./CLAUDE.md) (allowed vs forbidden paths, verification commands).
 
@@ -50,7 +52,7 @@ CI on PRs to `main` runs `npm ci`, `npm test`, and `npm run build` (see `.github
 
 | Variable | Client / server | Purpose |
 |----------|-----------------|---------|
-| `NEXT_PUBLIC_API_URL` | Client + build | SureCap API base URL (required for real use) |
+| `NEXT_PUBLIC_API_URL` | Client + build | Montreal Living API base URL (required for real use) |
 | `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | Client | Address autocomplete + listings map |
 | `NEXT_PUBLIC_SCRAPER_URL` | Client | Link to scraper form from Insights UI |
 | `SCRAPER_URL` | Server | Insights API proxy upstream |
