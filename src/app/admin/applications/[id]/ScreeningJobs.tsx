@@ -50,6 +50,7 @@ import {
   triggerBlobDownload,
 } from "@/lib/adminDocuments";
 import { resolveCorpiqReportDocument } from "@/lib/corpiqAdmin";
+import { resolveTalDossierDocument } from "@/lib/talAdmin";
 import {
   corpiqPortalPreflightIssues,
   corpiqPreflightLabel,
@@ -80,7 +81,7 @@ function copy(locale: Locale) {
     return {
       noJobs: "No jobs for this application.",
       applicant: "Applicant",
-      openTal: "Open on TAL ↗",
+      viewTalDossier: "View dossier",
       tenantMatches: "Tenant matches",
       landlordMentions: "Landlord mentions",
       otherDossiers: (n: number) =>
@@ -135,7 +136,7 @@ function copy(locale: Locale) {
   return {
     noJobs: "Aucune tâche pour cette demande.",
     applicant: "Demandeur",
-    openTal: "Ouvrir sur le TAL ↗",
+    viewTalDossier: "Voir le dossier",
     tenantMatches: "Correspondances locataire",
     landlordMentions: "Mentions locateur",
     otherDossiers: (n: number) =>
@@ -336,12 +337,18 @@ function DossierRow({
   dossier,
   kind,
   locale,
+  memberDocs,
+  applicationId,
 }: {
   dossier: TalDossier;
   kind: "tenant" | "landlord" | "other";
   locale: Locale;
+  memberDocs?: { id: number; document_type?: string | null }[] | null;
+  applicationId?: number;
 }) {
   const c = copy(locale);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
   const mark = kind === "tenant" ? "✓" : kind === "landlord" ? "◈" : "·";
   const emphasis =
     kind === "tenant"
@@ -357,6 +364,33 @@ function DossierRow({
         : tenantFromDossier(dossier);
   const roleHint =
     kind === "tenant" ? c.roleTenant : kind === "landlord" ? c.roleLandlord : null;
+  const docRef = resolveTalDossierDocument(dossier, memberDocs);
+
+  const openDossier = async () => {
+    if (!docRef || applicationId == null) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      const blob = await fetchMemberDocumentBlob(
+        applicationId,
+        docRef.id,
+        "inline",
+        docRef.contentType
+      );
+      const url = URL.createObjectURL(blob);
+      window.open(url, "_blank", "noopener,noreferrer");
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (e) {
+      setErr(
+        locale === "fr"
+          ? "Impossible d'ouvrir le dossier TAL."
+          : "Could not open TAL dossier."
+      );
+      console.error(e);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--ml-line)] bg-[var(--ml-card)] px-3 py-2 text-sm">
@@ -379,22 +413,33 @@ function DossierRow({
             {c.detailError}: {dossier.detail_error}
           </span>
         ) : null}
+        {err ? <span className="text-xs text-red-700">{err}</span> : null}
       </div>
-      {dossier.detail_url ? (
-        <a
-          href={dossier.detail_url}
-          target="_blank"
-          rel="noreferrer"
-          className={adminUi.talLink}
+      {docRef ? (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void openDossier()}
+          className={`${adminUi.talLink} disabled:opacity-50`}
         >
-          {c.openTal}
-        </a>
+          {c.viewTalDossier}
+        </button>
       ) : null}
     </li>
   );
 }
 
-function SearchBlock({ search, locale }: { search: TalSearch; locale: Locale }) {
+function SearchBlock({
+  search,
+  locale,
+  memberDocs,
+  applicationId,
+}: {
+  search: TalSearch;
+  locale: Locale;
+  memberDocs?: { id: number; document_type?: string | null }[] | null;
+  applicationId?: number;
+}) {
   const c = copy(locale);
   const dossiers = search.dossiers || [];
   const tenants = dossiers.filter((d) => d.name_match === true);
@@ -462,6 +507,8 @@ function SearchBlock({ search, locale }: { search: TalSearch; locale: Locale }) 
                     dossier={d}
                     kind="tenant"
                     locale={locale}
+                    memberDocs={memberDocs}
+                    applicationId={applicationId}
                   />
                 ))}
               </ul>
@@ -477,6 +524,8 @@ function SearchBlock({ search, locale }: { search: TalSearch; locale: Locale }) 
                     dossier={d}
                     kind="landlord"
                     locale={locale}
+                    memberDocs={memberDocs}
+                    applicationId={applicationId}
                   />
                 ))}
               </ul>
@@ -494,6 +543,8 @@ function SearchBlock({ search, locale }: { search: TalSearch; locale: Locale }) 
                     dossier={d}
                     kind="other"
                     locale={locale}
+                    memberDocs={memberDocs}
+                    applicationId={applicationId}
                   />
                 ))}
               </ul>
@@ -875,9 +926,13 @@ function SoquijJobCard({ job, locale }: { job: ApplicationJob; locale: Locale })
 function TalJobCard({
   job,
   locale,
+  memberDocs,
+  applicationId,
 }: {
   job: ApplicationJob;
   locale: Locale;
+  memberDocs?: { id: number; document_type?: string | null }[] | null;
+  applicationId?: number;
 }) {
   const tal = parseTalScreeningMessage(job.message);
   if (!tal) {
@@ -919,6 +974,8 @@ function TalJobCard({
               key={`${search.source}-${idx}`}
               search={search}
               locale={locale}
+              memberDocs={memberDocs}
+              applicationId={applicationId}
             />
           ))}
         </div>
@@ -930,9 +987,13 @@ function TalJobCard({
 function JobRow({
   job,
   locale,
+  memberDocs,
+  applicationId,
 }: {
   job: ApplicationJob;
   locale: Locale;
+  memberDocs?: { id: number; document_type?: string | null }[] | null;
+  applicationId?: number;
 }) {
   const isTal = job.job_type === "tal_screening";
   const isSoquij = job.job_type === "soquij_screening";
@@ -946,7 +1007,12 @@ function JobRow({
       </div>
       {isTal ? (
         <div className="mt-3">
-          <TalJobCard job={job} locale={locale} />
+          <TalJobCard
+            job={job}
+            locale={locale}
+            memberDocs={memberDocs}
+            applicationId={applicationId}
+          />
         </div>
       ) : isSoquij ? (
         <div className="mt-3">
@@ -1466,7 +1532,13 @@ export default function ScreeningJobs({
                   job.job_type !== "corpiq_screening"
               )
               .map((job) => (
-                <JobRow key={job.id} job={job} locale={locale} />
+                <JobRow
+                  key={job.id}
+                  job={job}
+                  locale={locale}
+                  memberDocs={memberById.get(memberId)?.documents}
+                  applicationId={applicationId}
+                />
               ))}
           </div>
         </div>
