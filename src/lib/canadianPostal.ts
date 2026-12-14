@@ -3,7 +3,8 @@
 export const CA_POSTAL_RE = /[A-Z]\d[A-Z]\s*\d[A-Z]\d/i;
 /** Leading street number (and QC ``apt-civic`` like ``26-8200``). Sync with tal_address. */
 const LEADING_APT_CIVIC_RE = /^\s*(\d{1,4})-(\d{1,5})\b/;
-const LEADING_CIVIC_RE = /^\s*(\d{1,5})\b/;
+/** Digits may be glued to the street name while typing (``123Rue``); do not require \\b. */
+const LEADING_CIVIC_RE = /^\s*(\d{1,5})(?!\d)/;
 
 export function hasCanadianPostal(address: string): boolean {
   return CA_POSTAL_RE.test(address);
