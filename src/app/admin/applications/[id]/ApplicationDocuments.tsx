@@ -211,7 +211,7 @@ function DocumentPreviewModal({
         className="admin-card flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden shadow-xl"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="admin-card-header flex items-center justify-between gap-3">
+        <div className="admin-card-header flex shrink-0 items-center justify-between gap-3">
           <div className="min-w-0">
             <h3 className="truncate text-sm font-semibold text-[var(--ml-ink)]">
               {target.title}
@@ -256,33 +256,36 @@ function DocumentPreviewModal({
             </button>
           </div>
         </div>
-        <div className="flex min-h-[50vh] flex-1 items-center justify-center overflow-auto bg-[var(--ml-paper)] p-4">
-          {loading ? (
-            <p className={adminUi.empty}>{t("loading")}</p>
-          ) : error ? (
-            <p className={`${adminUi.alertError} max-w-md text-center`}>{error}</p>
-          ) : blobUrl && previewAsImage ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={blobUrl}
-              alt={target.title}
-              className="max-h-[75vh] max-w-full rounded shadow-sm"
-            />
-          ) : pdfData && previewAsPdf && !pdfFailed ? (
-            <PdfCanvasPreview
-              data={pdfData}
-              loadingLabel={t("loading")}
-              onFailed={() => setPdfFailed(true)}
-            />
-          ) : pdfFailed ? (
-            <p className={`${adminUi.empty} max-w-md text-center`}>
-              {t("docPreviewPdfFailed")}
-            </p>
-          ) : blobUrl ? (
-            <p className={`${adminUi.empty} max-w-md text-center`}>
-              {t("docPreviewUnsupported")}
-            </p>
-          ) : null}
+        {/* Outer scrolls; inner min-h centers short content without clipping tall PDFs/photos. */}
+        <div className="min-h-0 flex-1 overflow-auto bg-[var(--ml-paper)]">
+          <div className="flex min-h-[50vh] w-full items-center justify-center p-4">
+            {loading ? (
+              <p className={adminUi.empty}>{t("loading")}</p>
+            ) : error ? (
+              <p className={`${adminUi.alertError} max-w-md text-center`}>{error}</p>
+            ) : blobUrl && previewAsImage ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={blobUrl}
+                alt={target.title}
+                className="h-auto max-w-full rounded shadow-sm"
+              />
+            ) : pdfData && previewAsPdf && !pdfFailed ? (
+              <PdfCanvasPreview
+                data={pdfData}
+                loadingLabel={t("loading")}
+                onFailed={() => setPdfFailed(true)}
+              />
+            ) : pdfFailed ? (
+              <p className={`${adminUi.empty} max-w-md text-center`}>
+                {t("docPreviewPdfFailed")}
+              </p>
+            ) : blobUrl ? (
+              <p className={`${adminUi.empty} max-w-md text-center`}>
+                {t("docPreviewUnsupported")}
+              </p>
+            ) : null}
+          </div>
         </div>
       </div>
     </div>
