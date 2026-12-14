@@ -32,6 +32,7 @@ describe("canadianPostal", () => {
   it("extracts a leading civic and rejects route-only Google picks", () => {
     expect(extractCivicNumber("3400 Avenue Linton, Montréal, QC H3T 1A8")).toBe("3400");
     expect(extractCivicNumber("26-8200 Avenue du Parc, Montréal")).toBe("8200");
+    expect(extractCivicNumber("123Rue Coursol, Montréal")).toBe("123");
     expect(extractCivicNumber("Rue Coursol, Mirabel, QC J7N 1X8, Canada")).toBeNull();
     expect(canadianAddressHasCivic("Rue Coursol, Mirabel, QC J7N 1X8")).toBe(false);
     expect(

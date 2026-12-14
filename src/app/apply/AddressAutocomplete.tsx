@@ -8,6 +8,7 @@ import {
   type AddressPrediction,
 } from "@/lib/api";
 import {
+  extractCivicNumber,
   formattedAddressWithPostal,
   placeSelectionHasCivic,
 } from "@/lib/canadianPostal";
@@ -164,6 +165,10 @@ export default function AddressAutocomplete({
   /** Skip blur→prop sync after a Google/server pick (blur often wins the race on mobile). */
   const suppressBlurSyncRef = useRef(false);
   const blurSyncTimeoutRef = useRef<number | null>(null);
+  /** After a pac selection, the widget can stick to that place until rebound. */
+  const placeCommittedRef = useRef(false);
+  /** Last text the user typed — used to detect stale place_changed after an edit. */
+  const lastTypedRef = useRef(value);
   const [mapsFailed, setMapsFailed] = useState(false);
   const [predictions, setPredictions] = useState<AddressPrediction[]>([]);
   const [listOpen, setListOpen] = useState(false);
@@ -190,6 +195,8 @@ export default function AddressAutocomplete({
     if (!el || el.value === value) return;
     el.value = value;
   }, [value]);
+
+  const bindAutocompleteRef = useRef<() => boolean>(() => false);
 
   const bindAutocomplete = useCallback(() => {
     const input = inputRef.current;
@@ -221,23 +228,44 @@ export default function AddressAutocomplete({
         place?.formatted_address || "",
         postalFromComponents(place?.address_components)
       );
-      if (formatted && inputRef.current) {
-        inputRef.current.value = formatted;
-        const hasCivic = placeSelectionHasCivic(
-          formatted,
-          place?.address_components
-        );
-        setMissingStreetNumber(!hasCivic);
-        // Keep place_id so step validation shows the street-number message,
-        // not "pick from suggestions".
-        onChangeRef.current(formatted, place.place_id);
+      if (!formatted || !inputRef.current) {
+        autocomplete.setOptions({ sessionToken: newSessionToken() });
+        return;
       }
+      const hasCivic = placeSelectionHasCivic(
+        formatted,
+        place?.address_components
+      );
+      const typedCivic = extractCivicNumber(lastTypedRef.current);
+      // Editing a prior route-only pick then choosing a numbered row can still
+      // fire place_changed with the sticky old place (no civic). Reject that.
+      if (typedCivic && !hasCivic) {
+        inputRef.current.value = lastTypedRef.current;
+        setMissingStreetNumber(true);
+        onChangeRef.current(lastTypedRef.current, "");
+        placeCommittedRef.current = false;
+        autocomplete.setOptions({ sessionToken: newSessionToken() });
+        // Fresh widget so the next pac click is not glued to the old place.
+        window.setTimeout(() => {
+          bindAutocompleteRef.current();
+        }, 0);
+        return;
+      }
+      inputRef.current.value = formatted;
+      setMissingStreetNumber(!hasCivic);
+      placeCommittedRef.current = true;
+      lastTypedRef.current = formatted;
+      // Keep place_id so step validation shows the street-number message,
+      // not "pick from suggestions".
+      onChangeRef.current(formatted, place.place_id);
       autocomplete.setOptions({ sessionToken: newSessionToken() });
     });
 
     autocompleteRef.current = autocomplete;
     return true;
   }, [apiKey, manualOnly]);
+
+  bindAutocompleteRef.current = bindAutocomplete;
 
   const loadAndBind = useCallback(
     (generation: number) => {
@@ -347,6 +375,8 @@ export default function AddressAutocomplete({
       if (inputRef.current) inputRef.current.value = details.formatted_address;
       const hasCivic = placeSelectionHasCivic(details.formatted_address);
       setMissingStreetNumber(!hasCivic);
+      placeCommittedRef.current = true;
+      lastTypedRef.current = details.formatted_address;
       onChange(details.formatted_address, details.place_id);
       setPredictions([]);
       setListOpen(false);
@@ -389,8 +419,16 @@ export default function AddressAutocomplete({
         }
         defaultValue={value}
         onChange={(e) => {
+          const next = e.target.value;
+          lastTypedRef.current = next;
           setMissingStreetNumber(false);
-          onChange(e.target.value);
+          onChange(next);
+          // First edit after a pac commit: rebuild Autocomplete so Google is
+          // not stuck on the previous (often route-only) place_id.
+          if (placeCommittedRef.current && !useServerSuggest && !manualOnly) {
+            placeCommittedRef.current = false;
+            bindAutocompleteRef.current();
+          }
           if (useServerSuggest) setListOpen(true);
         }}
         onBlur={() => {
