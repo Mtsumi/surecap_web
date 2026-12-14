@@ -3,26 +3,43 @@ declare namespace google.maps.places {
     constructor();
   }
 
-  class Autocomplete {
-    constructor(
-      input: HTMLInputElement,
-      opts?: {
-        fields?: string[];
+  class AutocompleteService {
+    getPlacePredictions(
+      request: {
+        input: string;
         types?: string[];
         componentRestrictions?: { country: string | string[] };
         sessionToken?: AutocompleteSessionToken;
-      }
-    );
-    addListener(event: string, handler: () => void): void;
-    getPlace(): {
-      formatted_address?: string;
-      place_id?: string;
-      address_components?: Array<{ long_name?: string; types?: string[] }>;
-    };
-    setOptions(opts: {
-      sessionToken?: AutocompleteSessionToken;
-      componentRestrictions?: { country: string | string[] };
-    }): void;
+        language?: string;
+      },
+      callback: (
+        predictions: Array<{
+          place_id?: string;
+          description?: string;
+        }> | null,
+        status: string
+      ) => void
+    ): void;
+  }
+
+  class PlacesService {
+    constructor(attrContainer: HTMLDivElement);
+    getDetails(
+      request: {
+        placeId: string;
+        fields?: string[];
+        sessionToken?: AutocompleteSessionToken;
+        language?: string;
+      },
+      callback: (
+        place: {
+          formatted_address?: string;
+          place_id?: string;
+          address_components?: Array<{ long_name?: string; types?: string[] }>;
+        } | null,
+        status: string
+      ) => void
+    ): void;
   }
 }
 
@@ -83,5 +100,7 @@ declare namespace google.maps {
 }
 
 declare const google: {
-  maps: typeof google.maps;
+  maps: typeof google.maps & {
+    places: typeof google.maps.places;
+  };
 };
