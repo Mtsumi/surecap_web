@@ -219,6 +219,8 @@ export type TalDossier = {
   intervenants?: TalMatchedParty[];
   detail_skipped?: boolean;
   detail_error?: string;
+  /** Persisted Dropbox PDF for in-admin view (replaces Open on TAL). */
+  pdf_document_id?: number;
 };
 
 export type TalSearch = {
