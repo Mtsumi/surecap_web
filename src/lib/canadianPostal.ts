@@ -69,3 +69,29 @@ export function placeSelectionHasCivic(
     hasStreetNumberInComponents(components) || canadianAddressHasCivic(formattedAddress)
   );
 }
+
+/**
+ * Google Autocomplete descriptions can include a civic (``123 Rue Coursol``) while
+ * Place Details for the same ``place_id`` returns the route only. Prefer the
+ * tapped description when it has a street number and details do not.
+ */
+export function resolvePickedAddress(opts: {
+  detailsFormatted: string;
+  predictionDescription: string;
+  components?: Array<{ long_name?: string; types?: string[] }>;
+}): { formatted: string; hasCivic: boolean } {
+  const detailsFormatted = opts.detailsFormatted.trim();
+  const predictionDescription = opts.predictionDescription.trim();
+  if (placeSelectionHasCivic(detailsFormatted, opts.components)) {
+    return { formatted: detailsFormatted, hasCivic: true };
+  }
+  if (extractCivicNumber(predictionDescription)) {
+    const postalMatch = detailsFormatted.match(CA_POSTAL_RE);
+    const formatted = formattedAddressWithPostal(
+      predictionDescription,
+      postalMatch?.[0] ?? null
+    );
+    return { formatted, hasCivic: true };
+  }
+  return { formatted: detailsFormatted, hasCivic: false };
+}

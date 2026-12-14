@@ -7,6 +7,7 @@ import {
   hasStreetNumberInComponents,
   isPickedCanadianAddress,
   placeSelectionHasCivic,
+  resolvePickedAddress,
 } from "./canadianPostal";
 
 describe("canadianPostal", () => {
@@ -51,5 +52,15 @@ describe("canadianPostal", () => {
         { long_name: "1040", types: ["street_number"] },
       ])
     ).toBe(true);
+  });
+
+  it("prefers a numbered prediction description when details omit the civic", () => {
+    const resolved = resolvePickedAddress({
+      detailsFormatted: "Rue Coursol, Montréal, QC H2Y 1N9, Canada",
+      predictionDescription: "123 Rue Coursol, Montréal, QC, Canada",
+    });
+    expect(resolved.hasCivic).toBe(true);
+    expect(resolved.formatted).toMatch(/^123\b/);
+    expect(resolved.formatted).toMatch(/H2Y\s*1N9/i);
   });
 });
