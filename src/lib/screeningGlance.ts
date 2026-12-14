@@ -58,6 +58,7 @@ const PAYSLIP_WARN_FLAGS = new Set([
   "name_partial_missing",
   "employer_mismatch_form",
   "net_vs_declared_income",
+  "net_vision_disagrees",
   "pay_math_inconsistent",
   "payslip_net_inconsistent_across_slips",
   "employer_mismatch_across_slips",
