@@ -6,6 +6,7 @@ import {
   hasCanadianPostal,
   hasStreetNumberInComponents,
   isPickedCanadianAddress,
+  placeSelectionHasCivic,
 } from "./canadianPostal";
 
 describe("canadianPostal", () => {
@@ -37,6 +38,16 @@ describe("canadianPostal", () => {
       hasStreetNumberInComponents([
         { long_name: "1040", types: ["street_number"] },
         { long_name: "Rue de Salaberry", types: ["route"] },
+      ])
+    ).toBe(true);
+    expect(
+      placeSelectionHasCivic("Rue Coursol, Mirabel, QC J7N 1X8", [
+        { long_name: "Rue Coursol", types: ["route"] },
+      ])
+    ).toBe(false);
+    expect(
+      placeSelectionHasCivic("1040 Rue de Salaberry, Montréal", [
+        { long_name: "1040", types: ["street_number"] },
       ])
     ).toBe(true);
   });

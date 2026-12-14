@@ -2,11 +2,15 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
+  ApiError,
   fetchAddressDetails,
   suggestAddresses,
   type AddressPrediction,
 } from "@/lib/api";
-import { formattedAddressWithPostal } from "@/lib/canadianPostal";
+import {
+  formattedAddressWithPostal,
+  placeSelectionHasCivic,
+} from "@/lib/canadianPostal";
 import { Locale, t } from "@/lib/i18n";
 import { moveSuggestionIndex } from "./addressSuggestNav";
 
@@ -161,6 +165,7 @@ export default function AddressAutocomplete({
   const [predictions, setPredictions] = useState<AddressPrediction[]>([]);
   const [listOpen, setListOpen] = useState(false);
   const [suggestError, setSuggestError] = useState(false);
+  const [missingStreetNumber, setMissingStreetNumber] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
   const useServerSuggest = !manualOnly && (mapsFailed || !apiKey);
@@ -200,6 +205,13 @@ export default function AddressAutocomplete({
       );
       if (formatted && inputRef.current) {
         inputRef.current.value = formatted;
+        const hasCivic = placeSelectionHasCivic(
+          formatted,
+          place?.address_components
+        );
+        setMissingStreetNumber(!hasCivic);
+        // Keep place_id so step validation shows the street-number message,
+        // not "pick from suggestions".
         onChangeRef.current(formatted, place.place_id);
       }
       autocomplete.setOptions({ sessionToken: newSessionToken() });
@@ -310,12 +322,26 @@ export default function AddressAutocomplete({
       sessionTokenRef.current = newServerSessionToken();
       skipSuggestRef.current = true;
       if (inputRef.current) inputRef.current.value = details.formatted_address;
+      const hasCivic = placeSelectionHasCivic(details.formatted_address);
+      setMissingStreetNumber(!hasCivic);
       onChange(details.formatted_address, details.place_id);
       setPredictions([]);
       setListOpen(false);
       setSuggestError(false);
-    } catch {
-      setSuggestError(true);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const incomplete =
+        (error instanceof ApiError && error.status === 400) ||
+        /street number/i.test(message);
+      if (incomplete) {
+        setMissingStreetNumber(true);
+        setSuggestError(false);
+        // Keep the suggestion text visible; clear place_id via empty second arg.
+        if (inputRef.current) inputRef.current.value = prediction.description;
+        onChange(prediction.description, "");
+      } else {
+        setSuggestError(true);
+      }
     }
   };
 
@@ -340,6 +366,7 @@ export default function AddressAutocomplete({
         }
         defaultValue={value}
         onChange={(e) => {
+          setMissingStreetNumber(false);
           onChange(e.target.value);
           if (useServerSuggest) setListOpen(true);
         }}
@@ -400,6 +427,16 @@ export default function AddressAutocomplete({
             </li>
           ))}
         </ul>
+      ) : null}
+      {!manualOnly ? (
+        <span className="mt-1 block text-xs text-[#78716c]">
+          {t(locale, "addressStreetNumberHint")}
+        </span>
+      ) : null}
+      {missingStreetNumber ? (
+        <p className="mt-1 text-xs text-[#b45309]" role="alert">
+          {t(locale, "validationAddressMissingStreetNumber")}
+        </p>
       ) : null}
       {suggestError && useServerSuggest ? (
         <p className="mt-1 text-xs text-[#78716c]">{t(locale, "addressSuggestionsUnavailable")}</p>

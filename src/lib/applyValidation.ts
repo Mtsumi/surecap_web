@@ -13,6 +13,7 @@ import {
 } from "./incomeUpload";
 import {
   canadianAddressHasCivic,
+  hasCanadianPostal,
   isPickedCanadianAddress,
 } from "./canadianPostal";
 
@@ -363,15 +364,18 @@ export function addressFieldErrors(fields: AddressDatesInput): ApplyFieldErrors 
   } else if (
     requireGooglePick &&
     !fields.address_not_in_canada &&
-    !isPickedCanadianAddress(fields.current_address, fields.current_place_id)
+    !canadianAddressHasCivic(fields.current_address) &&
+    (isPickedCanadianAddress(fields.current_address, fields.current_place_id) ||
+      hasCanadianPostal(fields.current_address))
   ) {
-    errors.current_address = "pick_google_address";
+    // Route-level Google pick (with or without place_id after a rejected details call).
+    errors.current_address = "address_missing_street_number";
   } else if (
     requireGooglePick &&
     !fields.address_not_in_canada &&
-    !canadianAddressHasCivic(fields.current_address)
+    !isPickedCanadianAddress(fields.current_address, fields.current_place_id)
   ) {
-    errors.current_address = "address_missing_street_number";
+    errors.current_address = "pick_google_address";
   }
 
   const currentFrom = fields.current_address_lived_from.trim();
@@ -419,15 +423,17 @@ export function addressFieldErrors(fields: AddressDatesInput): ApplyFieldErrors 
     if (
       requireGooglePick &&
       !fields.address_not_in_canada &&
-      !isPickedCanadianAddress(previousText, fields.previous_place_id)
+      !canadianAddressHasCivic(previousText) &&
+      (isPickedCanadianAddress(previousText, fields.previous_place_id) ||
+        hasCanadianPostal(previousText))
     ) {
-      errors.previous_address = "pick_google_address";
+      errors.previous_address = "address_missing_street_number";
     } else if (
       requireGooglePick &&
       !fields.address_not_in_canada &&
-      !canadianAddressHasCivic(previousText)
+      !isPickedCanadianAddress(previousText, fields.previous_place_id)
     ) {
-      errors.previous_address = "address_missing_street_number";
+      errors.previous_address = "pick_google_address";
     }
     const previousFrom = fields.previous_address_lived_from.trim();
     const previousTo = fields.previous_address_lived_to.trim();
