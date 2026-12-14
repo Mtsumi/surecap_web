@@ -283,15 +283,24 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   }
 
   let body: ApiEnvelope<T> | null = null;
+  let rawBody: unknown = null;
   try {
-    body = (await res.json()) as ApiEnvelope<T>;
+    rawBody = await res.json();
+    body = rawBody as ApiEnvelope<T>;
   } catch {
     body = null;
   }
 
   if (!res.ok || body?.status === "error") {
+    const fastapiDetail =
+      rawBody &&
+      typeof rawBody === "object" &&
+      "detail" in rawBody &&
+      typeof (rawBody as { detail: unknown }).detail === "string"
+        ? (rawBody as { detail: string }).detail
+        : "";
     throw new ApiError(
-      body?.message || res.statusText,
+      body?.message || fastapiDetail || res.statusText,
       extractValidationErrors(body?.data),
       res.status,
       body?.data

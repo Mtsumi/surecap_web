@@ -233,6 +233,8 @@ export const messages = {
       "Thank you — your signature was saved. Our team can continue reviewing your application.",
     addressManualHint: "Enter your address outside Canada.",
     addressPickHint: "Start typing, then pick an address from the list.",
+    addressStreetNumberHint:
+      "Include your street number when searching (e.g. 123 Rue Coursol), then pick from the list.",
     addressSuggestionsUnavailable:
       "Address suggestions are temporarily unavailable. Try again in a moment.",
     uploadStayOnTab: "Uploading… please stay on this page.",
@@ -610,6 +612,8 @@ export const messages = {
       "Merci — votre signature a été enregistrée. Notre équipe peut poursuivre l'étude de votre demande.",
     addressManualHint: "Entrez votre adresse hors Canada.",
     addressPickHint: "Commencez à taper, puis choisissez une adresse dans la liste.",
+    addressStreetNumberHint:
+      "Incluez le numéro de rue dans la recherche (ex. 123 Rue Coursol), puis choisissez dans la liste.",
     addressSuggestionsUnavailable:
       "Les suggestions d'adresse sont temporairement indisponibles. Réessayez dans un instant.",
     uploadStayOnTab: "Téléversement en cours… veuillez rester sur cette page.",

@@ -58,3 +58,13 @@ export function isPickedCanadianAddress(
 export function canadianAddressHasCivic(address: string): boolean {
   return Boolean(extractCivicNumber(address));
 }
+
+/** Prefer Places `street_number`, then leading civic in the formatted line. */
+export function placeSelectionHasCivic(
+  formattedAddress: string,
+  components?: Array<{ long_name?: string; types?: string[] }>
+): boolean {
+  return (
+    hasStreetNumberInComponents(components) || canadianAddressHasCivic(formattedAddress)
+  );
+}
