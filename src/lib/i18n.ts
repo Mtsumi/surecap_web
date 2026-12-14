@@ -278,6 +278,8 @@ export const messages = {
       "Your previous address must end on or before you started living at your current address.",
     validationPickGoogleAddress:
       "Pick an address from the suggestions (do not type the full address by hand). Put the apartment in its own field.",
+    validationAddressMissingStreetNumber:
+      "Pick a full street address that includes a street number (not just the street name).",
     validationDateOfBirthInvalid: "Please enter a valid date of birth.",
     validationDateOfBirthUnderage: "Applicants must be at least 18 years old.",
     dateOfBirthHint: "You must be at least 18 years old.",
@@ -660,6 +662,8 @@ export const messages = {
       "Votre adresse précédente doit se terminer au plus tard à la date de début de votre adresse actuelle.",
     validationPickGoogleAddress:
       "Choisissez une adresse dans les suggestions (ne tapez pas l'adresse au complet à la main). Indiquez l'appartement dans son propre champ.",
+    validationAddressMissingStreetNumber:
+      "Choisissez une adresse complète avec un numéro de rue (pas seulement le nom de la rue).",
     validationDateOfBirthInvalid: "Veuillez entrer une date de naissance valide.",
     validationDateOfBirthUnderage: "Les demandeurs doivent avoir au moins 18 ans.",
     dateOfBirthHint: "Vous devez avoir au moins 18 ans.",

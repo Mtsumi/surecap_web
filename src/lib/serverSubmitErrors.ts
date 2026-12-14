@@ -342,6 +342,25 @@ export function mapServerSubmitError(
     };
   }
 
+  if (trimmed === "Choose a Google address that includes a street number") {
+    const addressErrors = addressFieldErrors(input);
+    const fieldErrors: ApplyFieldErrors = {};
+    if (addressErrors.current_address === "address_missing_street_number") {
+      fieldErrors.current_address = "address_missing_street_number";
+    }
+    if (addressErrors.previous_address === "address_missing_street_number") {
+      fieldErrors.previous_address = "address_missing_street_number";
+    }
+    if (Object.keys(fieldErrors).length === 0) {
+      fieldErrors.current_address = "address_missing_street_number";
+    }
+    return {
+      step: "addresses",
+      fieldErrors,
+      messageKey: "validationAddressMissingStreetNumber",
+    };
+  }
+
   if (trimmed === "Invalid address date range") {
     return {
       step: "addresses",

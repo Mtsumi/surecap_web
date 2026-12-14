@@ -11,7 +11,10 @@ import {
   employmentSkipsIncomeReferences,
   parseMonthlyNetIncome,
 } from "./incomeUpload";
-import { isPickedCanadianAddress } from "./canadianPostal";
+import {
+  canadianAddressHasCivic,
+  isPickedCanadianAddress,
+} from "./canadianPostal";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -33,6 +36,7 @@ export type ApplyValidationCode =
   | "guarantor_address_not_quebec"
   | "guarantor_required_pays"
   | "pick_google_address"
+  | "address_missing_street_number"
   | "invite_email_mismatch";
 
 export type ApplyFormStep =
@@ -362,6 +366,12 @@ export function addressFieldErrors(fields: AddressDatesInput): ApplyFieldErrors 
     !isPickedCanadianAddress(fields.current_address, fields.current_place_id)
   ) {
     errors.current_address = "pick_google_address";
+  } else if (
+    requireGooglePick &&
+    !fields.address_not_in_canada &&
+    !canadianAddressHasCivic(fields.current_address)
+  ) {
+    errors.current_address = "address_missing_street_number";
   }
 
   const currentFrom = fields.current_address_lived_from.trim();
@@ -412,6 +422,12 @@ export function addressFieldErrors(fields: AddressDatesInput): ApplyFieldErrors 
       !isPickedCanadianAddress(previousText, fields.previous_place_id)
     ) {
       errors.previous_address = "pick_google_address";
+    } else if (
+      requireGooglePick &&
+      !fields.address_not_in_canada &&
+      !canadianAddressHasCivic(previousText)
+    ) {
+      errors.previous_address = "address_missing_street_number";
     }
     const previousFrom = fields.previous_address_lived_from.trim();
     const previousTo = fields.previous_address_lived_to.trim();
@@ -505,6 +521,7 @@ export function stepForValidationCode(code: ApplyValidationCode): ApplyFormStep 
     case "address_date_in_future":
     case "address_dates_chain":
     case "pick_google_address":
+    case "address_missing_street_number":
       return "addresses";
     default:
       return "personal";

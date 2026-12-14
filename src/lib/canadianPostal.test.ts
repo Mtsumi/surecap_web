@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  canadianAddressHasCivic,
+  extractCivicNumber,
   formattedAddressWithPostal,
   hasCanadianPostal,
+  hasStreetNumberInComponents,
   isPickedCanadianAddress,
 } from "./canadianPostal";
 
@@ -23,5 +26,18 @@ describe("canadianPostal", () => {
     expect(
       isPickedCanadianAddress("3400 Avenue Linton, Montréal, QC H3T 1A8", "")
     ).toBe(false);
+  });
+
+  it("extracts a leading civic and rejects route-only Google picks", () => {
+    expect(extractCivicNumber("3400 Avenue Linton, Montréal, QC H3T 1A8")).toBe("3400");
+    expect(extractCivicNumber("26-8200 Avenue du Parc, Montréal")).toBe("8200");
+    expect(extractCivicNumber("Rue Coursol, Mirabel, QC J7N 1X8, Canada")).toBeNull();
+    expect(canadianAddressHasCivic("Rue Coursol, Mirabel, QC J7N 1X8")).toBe(false);
+    expect(
+      hasStreetNumberInComponents([
+        { long_name: "1040", types: ["street_number"] },
+        { long_name: "Rue de Salaberry", types: ["route"] },
+      ])
+    ).toBe(true);
   });
 });
