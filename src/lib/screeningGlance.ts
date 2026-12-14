@@ -5,6 +5,8 @@ import {
   formatIdPhotoQuality,
   formatSoquijFailure,
   formatSoquijScreeningPreview,
+  soquijManualSearchQuery,
+  soquijOffersManualSearch,
   formatTalFailure,
   formatTalScreeningPreview,
   incomeExtractFlagLabel,
@@ -472,12 +474,25 @@ export function soquijScreeningGlance(
         : locale === "fr"
           ? "Échec"
           : "Failed";
+    const issues: string[] = failure?.detail ? [failure.detail] : [];
+    const query = soquijManualSearchQuery(payload);
+    if (
+      query &&
+      soquijOffersManualSearch(payload) &&
+      !issues.some((line) => line.includes(query))
+    ) {
+      issues.push(
+        locale === "fr"
+          ? `Manuel: « ${query} » sur citoyens.soquij.qc.ca`
+          : `Manual: “${query}” on citoyens.soquij.qc.ca`
+      );
+    }
     return {
       key: "soquij",
       tone: fromJob === "bad" ? "bad" : "neutral",
       checkLabel,
       summary: failure?.title || fallback,
-      issues: failure?.detail ? [failure.detail] : [],
+      issues,
     };
   }
   if (!payload) {

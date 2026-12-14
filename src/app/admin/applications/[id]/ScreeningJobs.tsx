@@ -15,6 +15,10 @@ import {
   parseIncomeDocumentExtractMessage,
   parseSoquijScreeningMessage,
   parseTalScreeningMessage,
+  SOQUIJ_SEARCH_URL,
+  soquijManualSearchQuery,
+  soquijManualSearchTip,
+  soquijOffersManualSearch,
   precisionLabel,
   pluralCount,
   sourceLabel,
@@ -108,6 +112,7 @@ function copy(locale: Locale) {
       incomePayDate: "Pay date",
       incomeNotPayslip: "Not recognized as a pay stub",
       soquijOpen: "Open ↗",
+      soquijManualOpen: "Search on SOQUIJ ↗",
       soquijSearchFailed: "Search failed",
       soquijNoDecisions: "No published written decisions found",
       soquijFound: (n: number) => `${n} published decision(s) found: review recommended`,
@@ -163,6 +168,7 @@ function copy(locale: Locale) {
     incomePayDate: "Date de paie",
     incomeNotPayslip: "Non reconnu comme talon de paie",
     soquijOpen: "Ouvrir ↗",
+    soquijManualOpen: "Chercher sur SOQUIJ ↗",
     soquijSearchFailed: "Échec de la recherche",
     soquijNoDecisions: "Aucune décision écrite publiée trouvée",
     soquijFound: (n: number) => `${n} décision(s) publiée(s) trouvée(s): révision recommandée`,
@@ -645,6 +651,10 @@ function SoquijJobCard({ job, locale }: { job: ApplicationJob; locale: Locale })
     job.status === "skipped" || payload.status === "skipped";
   if (isFailed || isSkipped) {
     const failure = formatSoquijFailure(payload, locale);
+    const manualQuery = soquijManualSearchQuery(payload);
+    const showManual =
+      payload.error_code !== "no_family_name" &&
+      (soquijOffersManualSearch(payload) || isFailed || isSkipped);
     const boxClass = isFailed
       ? `${adminUi.alertWarn} space-y-1`
       : "space-y-1 rounded-lg border border-[var(--ml-line)] bg-[var(--ml-card)] px-3 py-2";
@@ -661,10 +671,29 @@ function SoquijJobCard({ job, locale }: { job: ApplicationJob; locale: Locale })
         {failure?.detail ? (
           <p className="text-sm text-[var(--ml-steel)]">{failure.detail}</p>
         ) : null}
-        {payload.query ? (
+        {manualQuery ? (
+          <p className="text-xs text-[var(--ml-steel)]">
+            {c.soquijQuery}: <span className="font-medium text-[var(--ml-ink)]">{manualQuery}</span>
+          </p>
+        ) : payload.query ? (
           <p className="text-xs text-[var(--ml-steel)]">
             {c.soquijQuery}: {payload.query}
           </p>
+        ) : null}
+        {showManual ? (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1">
+            <a
+              href={SOQUIJ_SEARCH_URL}
+              target="_blank"
+              rel="noreferrer"
+              className={adminUi.talLink}
+            >
+              {c.soquijManualOpen}
+            </a>
+            <span className="text-xs text-[var(--ml-steel)]">
+              {soquijManualSearchTip(locale)}
+            </span>
+          </div>
         ) : null}
       </div>
     );

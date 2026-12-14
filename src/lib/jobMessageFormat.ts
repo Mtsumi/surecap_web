@@ -872,6 +872,9 @@ export function idScreeningContextLabel(
 
 // ── SOQUIJ ──────────────────────────────────────────────────────────────────
 
+/** Public SOQUIJ home — captcha-free deep search URLs are not available. */
+export const SOQUIJ_SEARCH_URL = "https://citoyens.soquij.qc.ca/";
+
 export type SoquijDecision = {
   title?: string;
   parties?: string;
@@ -1003,6 +1006,37 @@ export function formatTalFailure(
   return { title, detail: detail || title };
 }
 
+/** Query string for a janitor to paste into SOQUIJ (primary, else queries). */
+export function soquijManualSearchQuery(
+  payload: SoquijScreeningPayload | null | undefined
+): string | null {
+  if (!payload) return null;
+  const primary = typeof payload.query === "string" ? payload.query.trim() : "";
+  if (primary) return primary;
+  const fromList = (payload.queries ?? [])
+    .map((q) => (typeof q === "string" ? q.trim() : ""))
+    .filter(Boolean);
+  return fromList[0] || null;
+}
+
+/** True when admin should offer the public SOQUIJ site for a manual check. */
+export function soquijOffersManualSearch(
+  payload: SoquijScreeningPayload | null | undefined
+): boolean {
+  if (!payload) return false;
+  if (payload.error_code === "no_family_name") return false;
+  const status = (payload.status || "").toLowerCase();
+  if (status === "failed" || status === "skipped") return true;
+  return Boolean(payload.error_code);
+}
+
+/** Short tip for party-name / TAL filters used by the worker. */
+export function soquijManualSearchTip(locale: Locale = "fr"): string {
+  return locale === "fr"
+    ? "Nom des parties, tribunal TAL/RDL, ~10 dernières années."
+    : "Party names (nom des parties), TAL/RDL tribunal, last ~10 years.";
+}
+
 /** Admin-facing SOQUIJ fail/skip title + body (FR/EN). Prefer error_code over raw stacks. */
 export function formatSoquijFailure(
   payload: SoquijScreeningPayload | null,
@@ -1060,16 +1094,38 @@ export function formatSoquijFailure(
         ? "Le worker SOQUIJ s'est arrêté de façon inattendue. Vérifiez les logs puis relancez."
         : "The SOQUIJ worker stopped unexpectedly. Check logs, then Re-run.",
     },
+    stale_running: {
+      title: fr ? "SOQUIJ bloqué (auto-échec)" : "SOQUIJ stuck (auto-failed)",
+      detail: fr
+        ? "La tâche était encore « en cours » après un arrêt du worker. Relancez quand il est en santé."
+        : "The job was still marked running after the worker likely died. Re-run when the browser worker is healthy.",
+    },
   };
-  if (code && byCode[code]) return byCode[code];
-  const title = stripEmDashes(
-    payload.stage_label || (fr ? "Échec SOQUIJ" : "SOQUIJ failed")
-  );
-  const detail = stripEmDashes(
-    payload.summary || payload.reason || payload.error || ""
-  );
-  if (!detail && !payload.stage_label) return null;
-  return { title, detail: detail || title };
+  let result: { title: string; detail: string } | null = null;
+  if (code && byCode[code]) {
+    result = byCode[code];
+  } else {
+    const title = stripEmDashes(
+      payload.stage_label || (fr ? "Échec SOQUIJ" : "SOQUIJ failed")
+    );
+    const detail = stripEmDashes(
+      payload.summary || payload.reason || payload.error || ""
+    );
+    if (!detail && !payload.stage_label) return null;
+    result = { title, detail: detail || title };
+  }
+
+  const query = soquijManualSearchQuery(payload);
+  if (query && soquijOffersManualSearch(payload) && code !== "no_family_name") {
+    const tip = soquijManualSearchTip(locale);
+    const manual = fr
+      ? ` Recherche manuelle: « ${query} » sur citoyens.soquij.qc.ca (${tip})`
+      : ` Manual search: “${query}” on citoyens.soquij.qc.ca (${tip})`;
+    if (!result.detail.includes(query)) {
+      result = { ...result, detail: `${result.detail}${manual}` };
+    }
+  }
+  return result;
 }
 
 const VALID_APPLICANT_ROLES = new Set(["respondent", "plaintiff"]);
