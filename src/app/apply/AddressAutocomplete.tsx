@@ -161,6 +161,9 @@ export default function AddressAutocomplete({
   const abortRef = useRef<AbortController | null>(null);
   const sessionTokenRef = useRef(newServerSessionToken());
   const skipSuggestRef = useRef(false);
+  /** Skip blur→prop sync after a Google/server pick (blur often wins the race on mobile). */
+  const suppressBlurSyncRef = useRef(false);
+  const blurSyncTimeoutRef = useRef<number | null>(null);
   const [mapsFailed, setMapsFailed] = useState(false);
   const [predictions, setPredictions] = useState<AddressPrediction[]>([]);
   const [listOpen, setListOpen] = useState(false);
@@ -173,6 +176,14 @@ export default function AddressAutocomplete({
   useEffect(() => {
     onChangeRef.current = onChange;
   }, [onChange]);
+
+  useEffect(() => {
+    return () => {
+      if (blurSyncTimeoutRef.current != null) {
+        window.clearTimeout(blurSyncTimeoutRef.current);
+      }
+    };
+  }, []);
 
   const syncInputFromProp = useCallback(() => {
     const el = inputRef.current;
@@ -199,6 +210,13 @@ export default function AddressAutocomplete({
 
     autocomplete.addListener("place_changed", () => {
       const place = autocomplete.getPlace();
+      // Selecting a pac-item blurs the input first; cancel the blur sync so we
+      // do not wipe the new pick with the previous React value (route-only).
+      suppressBlurSyncRef.current = true;
+      if (blurSyncTimeoutRef.current != null) {
+        window.clearTimeout(blurSyncTimeoutRef.current);
+        blurSyncTimeoutRef.current = null;
+      }
       const formatted = formattedAddressWithPostal(
         place?.formatted_address || "",
         postalFromComponents(place?.address_components)
@@ -314,6 +332,11 @@ export default function AddressAutocomplete({
   }, [useServerSuggest, value, locale]);
 
   const pickPrediction = async (prediction: AddressPrediction) => {
+    suppressBlurSyncRef.current = true;
+    if (blurSyncTimeoutRef.current != null) {
+      window.clearTimeout(blurSyncTimeoutRef.current);
+      blurSyncTimeoutRef.current = null;
+    }
     try {
       const details = await fetchAddressDetails(prediction.place_id, {
         sessionToken: sessionTokenRef.current,
@@ -371,10 +394,20 @@ export default function AddressAutocomplete({
           if (useServerSuggest) setListOpen(true);
         }}
         onBlur={() => {
-          window.setTimeout(() => {
+          if (blurSyncTimeoutRef.current != null) {
+            window.clearTimeout(blurSyncTimeoutRef.current);
+          }
+          // Mobile: pac-item tap blurs before place_changed; give the pick time
+          // to land before optionally reverting typed text to the last commit.
+          blurSyncTimeoutRef.current = window.setTimeout(() => {
+            blurSyncTimeoutRef.current = null;
             setListOpen(false);
+            if (suppressBlurSyncRef.current) {
+              suppressBlurSyncRef.current = false;
+              return;
+            }
             syncInputFromProp();
-          }, 150);
+          }, 300);
         }}
         onFocus={() => {
           if (!manualOnly && apiKey && !mapsFailed && !autocompleteRef.current) {
