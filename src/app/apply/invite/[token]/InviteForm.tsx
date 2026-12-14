@@ -73,6 +73,7 @@ const VALIDATION_MESSAGE: Record<ApplyValidationCode, MessageKey> = {
   address_date_in_future: "validationAddressDateInFuture",
   address_dates_chain: "validationAddressDatesChain",
   pick_google_address: "validationPickGoogleAddress",
+  address_missing_street_number: "validationAddressMissingStreetNumber",
   date_of_birth_invalid: "validationDateOfBirthInvalid",
   date_of_birth_underage: "validationDateOfBirthUnderage",
   guarantor_required_abroad: "validationGuarantorRequiredAbroad",

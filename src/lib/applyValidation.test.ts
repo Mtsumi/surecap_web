@@ -332,6 +332,17 @@ describe("address date validation", () => {
     ).toBe("pick_google_address");
   });
 
+  it("rejects a Google pick that has no street number", () => {
+    expect(
+      addressFieldErrors(
+        baseInput({
+          current_place_id: "ChIJRouteOnly",
+          current_address: "Rue Coursol, Mirabel, QC J7N 1X8, Canada",
+        })
+      ).current_address
+    ).toBe("address_missing_street_number");
+  });
+
   it("skips the Google pick when the address is not in Canada", () => {
     expect(
       addressFieldErrors(
