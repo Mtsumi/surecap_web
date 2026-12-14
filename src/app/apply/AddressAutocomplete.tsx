@@ -8,8 +8,9 @@ import {
   type AddressPrediction,
 } from "@/lib/api";
 import {
+  extractCivicNumber,
   formattedAddressWithPostal,
-  placeSelectionHasCivic,
+  resolvePickedAddress,
 } from "@/lib/canadianPostal";
 import { Locale, t } from "@/lib/i18n";
 import { moveSuggestionIndex } from "./addressSuggestNav";
@@ -393,14 +394,9 @@ export default function AddressAutocomplete({
       blurSyncTimeoutRef.current = null;
     }
 
-    const commit = (
-      formatted: string,
-      placeId: string,
-      components?: Array<{ long_name?: string; types?: string[] }>
-    ) => {
+    const commit = (formatted: string, placeId: string, hasCivic: boolean) => {
       skipSuggestRef.current = true;
       if (inputRef.current) inputRef.current.value = formatted;
-      const hasCivic = placeSelectionHasCivic(formatted, components);
       setMissingStreetNumber(!hasCivic);
       onChange(formatted, placeId);
       setPredictions([]);
@@ -418,11 +414,12 @@ export default function AddressAutocomplete({
           language: locale,
         });
         mapsSessionTokenRef.current = newMapsSessionToken();
-        commit(
-          details.formatted_address,
-          details.place_id,
-          details.address_components
-        );
+        const resolved = resolvePickedAddress({
+          detailsFormatted: details.formatted_address,
+          predictionDescription: prediction.description,
+          components: details.address_components,
+        });
+        commit(resolved.formatted, details.place_id, resolved.hasCivic);
         return;
       }
 
@@ -431,12 +428,26 @@ export default function AddressAutocomplete({
         language: locale,
       });
       serverSessionTokenRef.current = newServerSessionToken();
-      commit(details.formatted_address, details.place_id);
+      const resolved = resolvePickedAddress({
+        detailsFormatted: details.formatted_address,
+        predictionDescription: prediction.description,
+      });
+      commit(resolved.formatted, details.place_id, resolved.hasCivic);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       const incomplete =
         (error instanceof ApiError && error.status === 400) ||
         /street number/i.test(message);
+      // Server details often 400 on route-only place_ids; if the tapped row
+      // text has a civic, keep that text + place_id instead of failing.
+      if (incomplete && extractCivicNumber(prediction.description)) {
+        const resolved = resolvePickedAddress({
+          detailsFormatted: prediction.description,
+          predictionDescription: prediction.description,
+        });
+        commit(resolved.formatted, prediction.place_id, resolved.hasCivic);
+        return;
+      }
       if (incomplete) {
         setMissingStreetNumber(true);
         setSuggestError(false);
