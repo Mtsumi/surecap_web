@@ -785,10 +785,25 @@ export type UnitTenantContact = {
   source?: string | null;
 };
 
+export type TenantDirectoryBuilding = Pick<BuildingAdmin, "id" | "name">;
+
+export type TenantDirectoryItem = UnitTenantContact & { id: number };
+
 export function getMaintenanceTicketTenantContact(ticketId: number) {
   return adminFetch<UnitTenantContact>(
     `/maintenance/tickets/${ticketId}/tenant-contact`
   );
+}
+
+export function listTenantDirectoryBuildings() {
+  return adminFetch<TenantDirectoryBuilding[]>("/admin/tenants/buildings");
+}
+
+export function listTenantDirectoryItems(buildingId: number, query = "") {
+  const params = new URLSearchParams({ building_id: String(buildingId) });
+  const cleanedQuery = query.trim();
+  if (cleanedQuery) params.set("q", cleanedQuery);
+  return adminFetch<TenantDirectoryItem[]>(`/admin/tenants?${params.toString()}`);
 }
 
 export type MaintenanceTicketDraftInput = {

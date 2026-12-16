@@ -8,6 +8,7 @@ import { clearAdminToken, isAdminLoggedIn } from "@/lib/adminAuth";
 import {
   canAccessApplications,
   canAccessMaintenance,
+  canAccessTenantDirectory,
   isApplicationsPlusMaintenanceNav,
   isMaintenanceOnlyUser,
   maintenanceRoleLabel,
@@ -114,6 +115,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     if (isMaintenanceOnlyUser(user)) {
       const allowed =
         pathname.startsWith("/admin/maintenance") ||
+        (pathname.startsWith("/admin/tenants") && canAccessTenantDirectory(user)) ||
         pathname.startsWith("/admin/notifications") ||
         pathname.startsWith("/admin/account") ||
         pathname.startsWith("/admin/login");
@@ -173,6 +175,9 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   }[] = maintenanceOnly
     ? [
         { href: "/admin/maintenance", label: t("navMaintenance") },
+        ...(canAccessTenantDirectory(user)
+          ? [{ href: "/admin/tenants", label: t("navTenants") }]
+          : []),
         { href: "/admin/account", label: t("navAccount") },
       ]
     : appsPlusMaintenance
@@ -182,6 +187,9 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
             : []),
           ...(canAccessMaintenance(user)
             ? [{ href: "/admin/maintenance", label: t("navMaintenance") }]
+            : []),
+          ...(canAccessTenantDirectory(user)
+            ? [{ href: "/admin/tenants", label: t("navTenants") }]
             : []),
           { href: "/admin/account", label: t("navAccount") },
         ]
@@ -193,6 +201,9 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
           { href: "/admin/listings", label: t("navListingQr") },
           ...(canAccessMaintenance(user)
             ? [{ href: "/admin/maintenance", label: t("navMaintenance") }]
+            : []),
+          ...(canAccessTenantDirectory(user)
+            ? [{ href: "/admin/tenants", label: t("navTenants") }]
             : []),
           ...(user?.is_super_admin
             ? [

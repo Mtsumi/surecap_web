@@ -57,6 +57,20 @@ export function canAccessMaintenance(user: AdminUser | null | undefined): boolea
   return Boolean(user.maintenance_role);
 }
 
+/** Keep the Tenants navigation aligned with the API's role gate. */
+export function canAccessTenantDirectory(
+  user: AdminUser | null | undefined
+): boolean {
+  if (!user?.active) return false;
+  if (user.is_super_admin || !user.maintenance_role) return true;
+  return [
+    "assistant_property_manager",
+    "maintenance_manager",
+    "property_administrator",
+    "janitor",
+  ].includes(user.maintenance_role);
+}
+
 /**
  * Applications console (Steve Nov 2026):
  * APM + PA (building-scoped) + classic/super admin — not staff / MM / worker.
