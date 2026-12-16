@@ -110,6 +110,9 @@ export default function TenantDirectoryPage() {
   const [itemsLoading, setItemsLoading] = useState(false);
   const [itemsError, setItemsError] = useState<string | null>(null);
 
+  const regularBuildings = buildings.filter((building) => !building.is_house);
+  const houses = buildings.filter((building) => building.is_house);
+
   useEffect(() => {
     let cancelled = false;
     setBuildingLoading(true);
@@ -118,7 +121,13 @@ export default function TenantDirectoryPage() {
       .then((rows) => {
         if (cancelled) return;
         setBuildings(rows);
-        setBuildingId((current) => current ?? rows[0]?.id ?? null);
+        setBuildingId(
+          (current) =>
+            current ??
+            rows.find((building) => !building.is_house)?.id ??
+            rows[0]?.id ??
+            null
+        );
       })
       .catch((error) => {
         if (!cancelled) {
@@ -200,11 +209,24 @@ export default function TenantDirectoryPage() {
                 ? t("tenantsLoadingBuildings")
                 : t("tenantsBuildingPlaceholder")}
             </option>
-            {buildings.map((building) => (
-              <option key={building.id} value={building.id}>
-                {building.name}
-              </option>
-            ))}
+            {regularBuildings.length ? (
+              <optgroup label={t("tenantsBuildingsGroup")}>
+                {regularBuildings.map((building) => (
+                  <option key={building.id} value={building.id}>
+                    {building.name}
+                  </option>
+                ))}
+              </optgroup>
+            ) : null}
+            {houses.length ? (
+              <optgroup label={t("tenantsHousesGroup")}>
+                {houses.map((building) => (
+                  <option key={building.id} value={building.id}>
+                    {building.name}
+                  </option>
+                ))}
+              </optgroup>
+            ) : null}
           </select>
         </label>
         <label className="block min-w-0">
