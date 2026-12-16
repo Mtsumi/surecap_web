@@ -785,7 +785,9 @@ export type UnitTenantContact = {
   source?: string | null;
 };
 
-export type TenantDirectoryBuilding = Pick<BuildingAdmin, "id" | "name">;
+export type TenantDirectoryBuilding = Pick<BuildingAdmin, "id" | "name"> & {
+  is_house: boolean;
+};
 
 export type TenantDirectoryItem = UnitTenantContact & { id: number };
 
