@@ -1,5 +1,42 @@
 # Rental Insights backlog (Steve · Sep 2026)
 
+> **Reconciled against web `main` — 2026-12-16.** The checklist below is not a
+> release ledger: verify scraper-owned work in the scraper repository before
+> calling it done. The web code currently exposes the admin Insights surface,
+> 2 km radius note, filters, and Masson area mapping; it does not demonstrate
+> the scrape-pipeline/OCR items being complete.
+
+## Current verified status (2026-12-16)
+
+### Done in web main
+
+- [x] Insights UI and filters are present at `src/app/admin/insights/`.
+- [x] Daily-radius UI documents the 2 km scrape radius in `src/app/admin/insights/shared.tsx` and `src/lib/adminI18n.ts`.
+- [x] Masson is mapped to the Rosemont area in `src/lib/listingAreas.ts`; whether it is included in the daily scrape dataset remains unclear and needs checking in the scraper repo.
+- [x] The Annonces field map is documented below; this documents the mapping but does not establish new scrape coverage.
+
+### Still open / not verifiable from this repo
+
+- [ ] S7 Room rentals / Chambre privée exclusion or bucket — no matching Insights implementation found.
+- [ ] S1b Facebook multi-pass within 2 km — scraper-owned; not verifiable in this web repo.
+- [ ] S5 Sq ft OCR estimate and S10 Sq ft comparison quality gate — no implementation found in the checked web code; OCR may be scraper-owned.
+- [ ] S6 Renovation signal from photos — no implementation found.
+- [ ] S4 Heating/furnished semantics — blocked on Steve’s decision.
+- [ ] Confirm whether Masson is present in the daily scrape’s `buildings.json` with the scraper owner.
+- [ ] Inventory values `?` / `inclus` should remain unknown unless the data pipeline has been verified to normalize them.
+
+The previous “S7 next” ordering and “S3 this branch” wording are historical;
+use the verified status above for current planning.
+
+## Branch and PR reconciliation (2026-12-16)
+
+- `feat/soquij-manual-search-links`: its manual-search CTA/query guidance is already present in `src/app/admin/applications/[id]/ScreeningJobs.tsx` and `src/lib/jobMessageFormat.ts`; **already in main**.
+- `feat/require-google-address-civic`: address civic-number validation is present in `src/lib/canadianPostal.ts`, `src/lib/applyValidation.ts`, and both apply forms; **already in main**.
+- `feat/google-address-civic-ux`: street-number details and prediction handling are present in `src/app/apply/AddressAutocomplete.tsx` and `src/lib/canadianPostal.ts`; **already in main**.
+- `fix/maintenance-mt52` / open PR #162: `adminLoginRedirect.ts` and the safe post-login `next` redirect are absent from main; **still needed**.
+- `feat/steve-screening-google-address`: inspect against its current PR before action; do not assume an old branch is fully represented by the address civic checks above.
+- Admin Tenants web page: no `/admin/tenants` page found in main. API PR #302 describes the endpoints and explicitly says the frontend is separate; **still needed**.
+
 Living product backlog for **admin Rental Insights** (`/admin/insights`) and the scrape pipeline that feeds it.
 
 | Layer | Repo |
