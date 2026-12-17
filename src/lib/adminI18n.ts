@@ -574,10 +574,10 @@ export const adminMessages = {
     appDetailAcceptNote: "Note d'acceptation: {note}",
     appDetailJanitorChecksTitle: "Vérifications du concierge",
     appDetailJanitorChecksSubtitle:
-      "Contrôles déjà faits avant la demande de crédit (par candidat : employeur, Facebook, identité).",
+      "Contrôles déjà faits avant la demande de crédit (par candidat : employeur, propriétaire, Facebook, SOQUIJ et identité).",
     appDetailChecksTitle: "Vérifications",
     appDetailChecksSubtitle:
-      "Pour chaque candidat : identité, appel employeur, Facebook (et propriétaire si applicable), puis envoyez le dossier à Steve. Cela ne crée pas de dossier prospect ni n'approuve le bail.",
+      "Pour chaque candidat : identité, employeur, propriétaire si applicable, Facebook et SOQUIJ, puis envoyez le dossier à Steve. Cela ne crée pas de dossier prospect ni n'approuve le bail.",
     appDetailCreditRequested:
       "Vérification de crédit demandée: Steve a été notifié. Aucun dossier prospect créé.",
     appDetailMembersTitle: "Membres du dossier",
@@ -690,6 +690,17 @@ export const adminMessages = {
     reviewCheckEmployer: "J'ai appelé l'employeur / les RH",
     reviewCheckLandlord: "J'ai appelé le propriétaire",
     reviewCheckSocial: "J'ai vérifié Facebook",
+    reviewCheckSoquij: "Vérification manuelle SOQUIJ",
+    reviewSoquijSearchName: "Nom à rechercher",
+    reviewSoquijOpen: "Vérifier SOQUIJ",
+    reviewSoquijChooseResult: "Résultat de la recherche SOQUIJ",
+    reviewSoquijClear: "Aucune correspondance",
+    reviewSoquijPossibleMatch: "Correspondance possible",
+    reviewSoquijMatchSaved: "Correspondance enregistrée au dossier",
+    reviewSoquijRequired:
+      "Choisissez le résultat après la recherche pour l'enregistrer au dossier.",
+    reviewSoquijSaved: "Résultat SOQUIJ enregistré au dossier.",
+    reviewSoquijSaving: "Enregistrement…",
     reviewCheckOpenId: "Ouvrir la pièce d'identité",
     reviewCheckOpenFacebook: "Ouvrir le profil Facebook",
     reviewCheckSearchFacebook: "Rechercher sur Facebook",
@@ -1277,10 +1288,10 @@ export const adminMessages = {
     appDetailAcceptNote: "Acceptance note: {note}",
     appDetailJanitorChecksTitle: "Janitor checks",
     appDetailJanitorChecksSubtitle:
-      "Checks already done before the credit request (per applicant: employer, Facebook, identity).",
+      "Checks already done before the credit request (per applicant: employer, landlord, Facebook, SOQUIJ, and identity).",
     appDetailChecksTitle: "Checks",
     appDetailChecksSubtitle:
-      "For each applicant: identity, employer call, Facebook (and landlord when it applies), then send the file to Steve. This does not create a prospect folder or approve the lease.",
+      "For each applicant: identity, employer, landlord when applicable, Facebook, and SOQUIJ, then send the file to Steve. This does not create a prospect folder or approve the lease.",
     appDetailCreditRequested:
       "Credit check requested: Steve was notified. No prospect folder created.",
     appDetailMembersTitle: "Household members",
@@ -1391,6 +1402,17 @@ export const adminMessages = {
     reviewCheckEmployer: "I called the employer / HR",
     reviewCheckLandlord: "I called the landlord",
     reviewCheckSocial: "I checked Facebook",
+    reviewCheckSoquij: "Manual SOQUIJ check",
+    reviewSoquijSearchName: "Name to search",
+    reviewSoquijOpen: "Check SOQUIJ",
+    reviewSoquijChooseResult: "SOQUIJ search result",
+    reviewSoquijClear: "No match",
+    reviewSoquijPossibleMatch: "Possible match",
+    reviewSoquijMatchSaved: "Match saved to file",
+    reviewSoquijRequired:
+      "Choose the result after searching to save it to the file.",
+    reviewSoquijSaved: "SOQUIJ result saved to the file.",
+    reviewSoquijSaving: "Saving…",
     reviewCheckOpenId: "Open ID document",
     reviewCheckOpenFacebook: "Open Facebook profile",
     reviewCheckSearchFacebook: "Search on Facebook",

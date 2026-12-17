@@ -3,10 +3,12 @@
 import { adminUi } from "@/lib/adminUi";
 import { useAdminCopy } from "@/app/admin/AdminLocaleContext";
 import type { AdminMessageKey } from "@/lib/adminI18n";
+import { SOQUIJ_SEARCH_URL } from "@/lib/jobMessageFormat";
 import {
   DueDiligenceMember,
   JanitorReviewChecklist,
-  MemberChecklistFlags,
+  MemberChecklistTick,
+  SoquijManualResult,
   checklistTargetMembers,
   employerContactLine,
   facebookCheckLink,
@@ -17,11 +19,20 @@ import {
   telHref,
 } from "@/lib/janitorChecklist";
 
-const CHECK_LABELS: Record<keyof MemberChecklistFlags, AdminMessageKey> = {
+const CHECK_LABELS: Record<MemberChecklistTick, AdminMessageKey> = {
   called_employer: "reviewCheckEmployer",
   called_landlord: "reviewCheckLandlord",
   checked_social: "reviewCheckSocial",
 };
+
+const SOQUIJ_RESULT_OPTIONS: {
+  value: SoquijManualResult;
+  label: AdminMessageKey;
+}[] = [
+  { value: "clear", label: "reviewSoquijClear" },
+  { value: "possible_match", label: "reviewSoquijPossibleMatch" },
+  { value: "match_saved", label: "reviewSoquijMatchSaved" },
+];
 
 function MetaLink({
   href,
@@ -118,6 +129,8 @@ export default function MemberDueDiligenceChecks({
   disabled,
   onChange,
   onOpenId,
+  onSoquijResultChange,
+  savingSoquijMemberId,
   showLegacyHousehold,
 }: {
   members: DueDiligenceMember[];
@@ -125,6 +138,11 @@ export default function MemberDueDiligenceChecks({
   disabled?: boolean;
   onChange?: (next: JanitorReviewChecklist) => void;
   onOpenId?: (member: DueDiligenceMember) => void;
+  onSoquijResultChange?: (
+    memberId: number,
+    result: SoquijManualResult
+  ) => void;
+  savingSoquijMemberId?: number | null;
   /** Read-only household ticks from pre-per-member storage. */
   showLegacyHousehold?: boolean;
 }) {
@@ -173,6 +191,7 @@ export default function MemberDueDiligenceChecks({
         const keys = memberChecklistKeys(member);
         const phoneTel = telHref(member.phone);
         const idDocId = member.identity?.id_document_id;
+        const savingSoquij = savingSoquijMemberId === member.id;
         return (
           <div
             key={member.id}
@@ -233,6 +252,58 @@ export default function MemberDueDiligenceChecks({
                 </span>
               </label>
             ))}
+            <section className="space-y-3 rounded-md border border-[var(--ml-line)] bg-[var(--ml-paper)] p-3">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-[var(--ml-ink)]">
+                    {t("reviewCheckSoquij")}
+                  </p>
+                  <p className="mt-1 break-words text-xs text-[var(--ml-steel)]">
+                    {t("reviewSoquijSearchName")}: {member.name}
+                  </p>
+                </div>
+                <a
+                  className={`${adminUi.btnSecondary} min-h-10 shrink-0`}
+                  href={SOQUIJ_SEARCH_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {t("reviewSoquijOpen")}
+                </a>
+              </div>
+              <div
+                className="grid grid-cols-1 gap-2 sm:grid-cols-3"
+                role="group"
+                aria-label={t("reviewSoquijChooseResult")}
+              >
+                {SOQUIJ_RESULT_OPTIONS.map((option) => {
+                  const selected = flags.soquij_manual_result === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      className={`${
+                        selected ? adminUi.btnPrimary : adminUi.btnSecondary
+                      } min-h-10 justify-center text-sm`}
+                      aria-pressed={selected}
+                      disabled={disabled || !onSoquijResultChange || savingSoquij}
+                      onClick={() =>
+                        onSoquijResultChange?.(member.id, option.value)
+                      }
+                    >
+                      {t(option.label)}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-xs text-[var(--ml-steel)]" role="status">
+                {savingSoquij
+                  ? t("reviewSoquijSaving")
+                  : flags.soquij_manual_result
+                    ? t("reviewSoquijSaved")
+                    : t("reviewSoquijRequired")}
+              </p>
+            </section>
           </div>
         );
       })}

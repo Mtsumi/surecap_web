@@ -19,12 +19,14 @@ import {
   offerGuarantor,
   rejectApplication,
   requestCreditCheck,
+  saveSoquijManualResult,
 } from "@/lib/adminApi";
 import {
   checklistComplete as memberChecklistComplete,
   emptyChecklist,
   parseChecklist,
   type JanitorReviewChecklist,
+  type SoquijManualResult,
 } from "@/lib/janitorChecklist";
 import MemberDueDiligenceChecks from "../../components/MemberDueDiligenceChecks";
 import { formatAddressDateRange } from "@/lib/addressFormUtils";
@@ -358,6 +360,9 @@ export default function ApplicationDetailPage() {
   const [showOffer, setShowOffer] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [savingSoquijMemberId, setSavingSoquijMemberId] = useState<number | null>(
+    null
+  );
   const [reviewRequest, setReviewRequest] = useState<DocumentReviewRequest | null>(null);
   const [identityFlash, setIdentityFlash] = useState<string | null>(null);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
@@ -614,6 +619,26 @@ export default function ApplicationDetailPage() {
       setError(formatAdminFetchError(e, locale, t("teamError")));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const onSoquijResultChange = async (
+    memberId: number,
+    result: SoquijManualResult
+  ) => {
+    setSavingSoquijMemberId(memberId);
+    setError(null);
+    try {
+      const updated = await saveSoquijManualResult(id, memberId, result);
+      setApp(updated);
+      if (updated.janitor_review_checklist) {
+        setChecklist(parseChecklist(updated.janitor_review_checklist));
+      }
+      setIdentityFlash(t("reviewSoquijSaved"));
+    } catch (e) {
+      setError(formatAdminFetchError(e, locale, t("teamError")));
+    } finally {
+      setSavingSoquijMemberId(null);
     }
   };
 
@@ -959,6 +984,8 @@ export default function ApplicationDetailPage() {
                       disabled={busy}
                       onChange={setChecklist}
                       onOpenId={(m) => openMemberId(m.id)}
+                      onSoquijResultChange={onSoquijResultChange}
+                      savingSoquijMemberId={savingSoquijMemberId}
                     />
                   </div>
                   {!identityReady ? (
@@ -990,7 +1017,12 @@ export default function ApplicationDetailPage() {
               <div className="flex flex-col gap-3 sm:flex-row">
                 <button
                   type="button"
-                  disabled={busy || !identityReady || !checklistComplete}
+                  disabled={
+                    busy ||
+                    savingSoquijMemberId !== null ||
+                    !identityReady ||
+                    !checklistComplete
+                  }
                   onClick={() => void onRequestCreditCheck()}
                   className={`${adminUi.btnPrimary} disabled:opacity-50`}
                 >

@@ -1,9 +1,18 @@
 import { facebookLink } from "@/lib/facebookSearch";
 
+export type SoquijManualResult = "clear" | "possible_match" | "match_saved";
+export type MemberChecklistTick =
+  | "called_employer"
+  | "called_landlord"
+  | "checked_social";
+
 export type MemberChecklistFlags = {
   called_employer: boolean;
   called_landlord: boolean;
   checked_social: boolean;
+  soquij_manual_result?: SoquijManualResult | null;
+  soquij_checked_at?: string | null;
+  soquij_checked_by_admin_id?: number | null;
 };
 
 /** Stored / API checklist: per-member ticks, optional legacy household row. */
@@ -37,6 +46,7 @@ export const EMPTY_MEMBER_FLAGS: MemberChecklistFlags = {
   called_employer: false,
   called_landlord: false,
   checked_social: false,
+  soquij_manual_result: null,
 };
 
 export function emptyChecklist(): JanitorReviewChecklist {
@@ -56,10 +66,23 @@ export function parseChecklist(raw: unknown): JanitorReviewChecklist {
         string,
         unknown
       >;
+      const result = f.soquij_manual_result;
       members[String(mid)] = {
         called_employer: Boolean(f.called_employer),
         called_landlord: Boolean(f.called_landlord),
         checked_social: Boolean(f.checked_social),
+        soquij_manual_result:
+          result === "clear" ||
+          result === "possible_match" ||
+          result === "match_saved"
+            ? result
+            : null,
+        soquij_checked_at:
+          typeof f.soquij_checked_at === "string" ? f.soquij_checked_at : null,
+        soquij_checked_by_admin_id:
+          typeof f.soquij_checked_by_admin_id === "number"
+            ? f.soquij_checked_by_admin_id
+            : null,
       };
     }
     return { members };
@@ -94,7 +117,7 @@ export function checklistTargetMembers<T extends DueDiligenceMember>(
 
 export function memberChecklistKeys(
   member: DueDiligenceMember
-): (keyof MemberChecklistFlags)[] {
+): MemberChecklistTick[] {
   if (member.role === "guarantor") {
     return ["called_employer", "checked_social"];
   }
@@ -111,7 +134,7 @@ export function flagsForMember(
 export function setMemberFlag(
   checklist: JanitorReviewChecklist,
   memberId: number,
-  key: keyof MemberChecklistFlags,
+  key: MemberChecklistTick,
   value: boolean
 ): JanitorReviewChecklist {
   const mid = String(memberId);
@@ -132,7 +155,10 @@ export function checklistComplete(
   if (!targets.length) return false;
   return targets.every((member) => {
     const flags = flagsForMember(checklist, member.id);
-    return memberChecklistKeys(member).every((key) => flags[key]);
+    return (
+      memberChecklistKeys(member).every((key) => flags[key]) &&
+      Boolean(flags.soquij_manual_result)
+    );
   });
 }
 
