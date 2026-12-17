@@ -801,8 +801,11 @@ export function listTenantDirectoryBuildings() {
   return adminFetch<TenantDirectoryBuilding[]>("/admin/tenants/buildings");
 }
 
-export function listTenantDirectoryItems(buildingId: number, query = "") {
-  const params = new URLSearchParams({ building_id: String(buildingId) });
+export function listTenantDirectoryItems(buildingId?: number | null, query = "") {
+  const params = new URLSearchParams();
+  if (buildingId !== undefined && buildingId !== null) {
+    params.set("building_id", String(buildingId));
+  }
   const cleanedQuery = query.trim();
   if (cleanedQuery) params.set("q", cleanedQuery);
   return adminFetch<TenantDirectoryItem[]>(`/admin/tenants?${params.toString()}`);
