@@ -2,11 +2,16 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
+  ApiError,
   fetchAddressDetails,
   suggestAddresses,
   type AddressPrediction,
 } from "@/lib/api";
-import { formattedAddressWithPostal } from "@/lib/canadianPostal";
+import {
+  extractCivicNumber,
+  formattedAddressWithPostal,
+  resolvePickedAddress,
+} from "@/lib/canadianPostal";
 import { Locale, t } from "@/lib/i18n";
 import { moveSuggestionIndex } from "./addressSuggestNav";
 
@@ -35,6 +40,7 @@ const MIN_QUERY_LEN = 3;
 
 /** Shared readiness promise so concurrent callers await the callback, not script `load`. */
 let mapsLoadPromise: Promise<void> | null = null;
+let placesAttrDiv: HTMLDivElement | null = null;
 
 function markMapsScriptFailed(script: HTMLScriptElement) {
   script.dataset.surecapMapsFailed = "1";
@@ -109,7 +115,7 @@ function loadGoogleMaps(apiKey: string): Promise<void> {
   return mapsLoadPromise;
 }
 
-function newSessionToken(): google.maps.places.AutocompleteSessionToken {
+function newMapsSessionToken(): google.maps.places.AutocompleteSessionToken {
   return new google.maps.places.AutocompleteSessionToken();
 }
 
@@ -127,13 +133,91 @@ function postalFromComponents(
     ?.long_name;
 }
 
-function clearAutocompleteListeners(autocomplete: google.maps.places.Autocomplete) {
-  const eventApi = (
-    window.google?.maps as typeof google.maps & {
-      event?: { clearInstanceListeners: (instance: object) => void };
-    }
-  )?.event;
-  eventApi?.clearInstanceListeners(autocomplete);
+function getPlacesAttrDiv(): HTMLDivElement {
+  if (placesAttrDiv && placesAttrDiv.isConnected) return placesAttrDiv;
+  placesAttrDiv = document.createElement("div");
+  placesAttrDiv.setAttribute("aria-hidden", "true");
+  placesAttrDiv.style.display = "none";
+  document.body.appendChild(placesAttrDiv);
+  return placesAttrDiv;
+}
+
+function clientPredict(
+  query: string,
+  opts: {
+    sessionToken: google.maps.places.AutocompleteSessionToken;
+    language: string;
+  }
+): Promise<AddressPrediction[]> {
+  return new Promise((resolve, reject) => {
+    const service = new google.maps.places.AutocompleteService();
+    service.getPlacePredictions(
+      {
+        input: query,
+        types: ["address"],
+        componentRestrictions: { country: "ca" },
+        sessionToken: opts.sessionToken,
+        language: opts.language,
+      },
+      (predictions, status) => {
+        if (status === "ZERO_RESULTS" || !predictions?.length) {
+          resolve([]);
+          return;
+        }
+        if (status !== "OK") {
+          reject(new Error(`Places autocomplete status=${status}`));
+          return;
+        }
+        resolve(
+          predictions
+            .filter((row) => row.place_id && row.description)
+            .map((row) => ({
+              place_id: row.place_id as string,
+              description: row.description as string,
+            }))
+        );
+      }
+    );
+  });
+}
+
+function clientPlaceDetails(
+  placeId: string,
+  opts: {
+    sessionToken: google.maps.places.AutocompleteSessionToken;
+    language: string;
+  }
+): Promise<{
+  place_id: string;
+  formatted_address: string;
+  address_components?: Array<{ long_name?: string; types?: string[] }>;
+}> {
+  return new Promise((resolve, reject) => {
+    const service = new google.maps.places.PlacesService(getPlacesAttrDiv());
+    service.getDetails(
+      {
+        placeId,
+        fields: ["place_id", "formatted_address", "address_components"],
+        sessionToken: opts.sessionToken,
+        language: opts.language,
+      },
+      (place, status) => {
+        if (status !== "OK" || !place?.formatted_address) {
+          reject(new Error(`Places details status=${status}`));
+          return;
+        }
+        const formatted = formattedAddressWithPostal(
+          place.formatted_address,
+          postalFromComponents(place.address_components)
+        );
+        resolve({
+          place_id: place.place_id || placeId,
+          formatted_address: formatted,
+          address_components: place.address_components,
+        });
+      }
+    );
+  });
 }
 
 export default function AddressAutocomplete({
@@ -151,23 +235,38 @@ export default function AddressAutocomplete({
   const listId = `${inputId}-list`;
   const inputRef = useRef<HTMLInputElement>(null);
   const onChangeRef = useRef(onChange);
-  const autocompleteRef = useRef<google.maps.places.Autocomplete | null>(null);
-  const bindGenerationRef = useRef(0);
   const debounceRef = useRef<number | null>(null);
   const abortRef = useRef<AbortController | null>(null);
-  const sessionTokenRef = useRef(newServerSessionToken());
+  const serverSessionTokenRef = useRef(newServerSessionToken());
+  const mapsSessionTokenRef = useRef<google.maps.places.AutocompleteSessionToken | null>(
+    null
+  );
   const skipSuggestRef = useRef(false);
+  /** Skip blur→prop sync after a list pick (blur often wins the race on mobile). */
+  const suppressBlurSyncRef = useRef(false);
+  const blurSyncTimeoutRef = useRef<number | null>(null);
+  const [mapsReady, setMapsReady] = useState(false);
   const [mapsFailed, setMapsFailed] = useState(false);
   const [predictions, setPredictions] = useState<AddressPrediction[]>([]);
   const [listOpen, setListOpen] = useState(false);
   const [suggestError, setSuggestError] = useState(false);
+  const [missingStreetNumber, setMissingStreetNumber] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
-  const useServerSuggest = !manualOnly && (mapsFailed || !apiKey);
+  const useClientPlaces = Boolean(apiKey && mapsReady && !mapsFailed && !manualOnly);
+  const useSuggestUi = !manualOnly;
 
   useEffect(() => {
     onChangeRef.current = onChange;
   }, [onChange]);
+
+  useEffect(() => {
+    return () => {
+      if (blurSyncTimeoutRef.current != null) {
+        window.clearTimeout(blurSyncTimeoutRef.current);
+      }
+    };
+  }, []);
 
   const syncInputFromProp = useCallback(() => {
     const el = inputRef.current;
@@ -175,88 +274,38 @@ export default function AddressAutocomplete({
     el.value = value;
   }, [value]);
 
-  const bindAutocomplete = useCallback(() => {
-    const input = inputRef.current;
-    if (!input || !window.google?.maps?.places || manualOnly || !apiKey) return false;
-
-    if (autocompleteRef.current) {
-      clearAutocompleteListeners(autocompleteRef.current);
-      autocompleteRef.current = null;
-    }
-
-    const sessionToken = newSessionToken();
-    const autocomplete = new window.google.maps.places.Autocomplete(input, {
-      fields: ["formatted_address", "place_id", "address_components"],
-      types: ["address"],
-      componentRestrictions: { country: "ca" },
-      sessionToken,
-    });
-
-    autocomplete.addListener("place_changed", () => {
-      const place = autocomplete.getPlace();
-      const formatted = formattedAddressWithPostal(
-        place?.formatted_address || "",
-        postalFromComponents(place?.address_components)
-      );
-      if (formatted && inputRef.current) {
-        inputRef.current.value = formatted;
-        onChangeRef.current(formatted, place.place_id);
-      }
-      autocomplete.setOptions({ sessionToken: newSessionToken() });
-    });
-
-    autocompleteRef.current = autocomplete;
-    return true;
-  }, [apiKey, manualOnly]);
-
-  const loadAndBind = useCallback(
-    (generation: number) => {
-      if (!apiKey || manualOnly) return;
-      void loadGoogleMaps(apiKey)
-        .then(() => {
-          if (bindGenerationRef.current !== generation) return;
-          if (bindAutocomplete()) {
-            setMapsFailed(false);
-          }
-        })
-        .catch(() => {
-          if (bindGenerationRef.current === generation) {
-            setMapsFailed(true);
-          }
-        });
-    },
-    [apiKey, manualOnly, bindAutocomplete]
-  );
-
   useEffect(() => {
     if (document.activeElement === inputRef.current) return;
     syncInputFromProp();
   }, [syncInputFromProp]);
 
+  // Prefer browser Places AutocompleteService; fall back to API if Maps fails.
   useEffect(() => {
     if (!apiKey || manualOnly) {
-      if (autocompleteRef.current) {
-        clearAutocompleteListeners(autocompleteRef.current);
-        autocompleteRef.current = null;
-      }
+      setMapsReady(false);
       if (manualOnly) setMapsFailed(false);
       return;
     }
-
-    const generation = ++bindGenerationRef.current;
-    loadAndBind(generation);
-
+    let cancelled = false;
+    void loadGoogleMaps(apiKey)
+      .then(() => {
+        if (cancelled) return;
+        mapsSessionTokenRef.current = newMapsSessionToken();
+        setMapsReady(true);
+        setMapsFailed(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setMapsReady(false);
+        setMapsFailed(true);
+      });
     return () => {
-      bindGenerationRef.current += 1;
-      if (autocompleteRef.current) {
-        clearAutocompleteListeners(autocompleteRef.current);
-        autocompleteRef.current = null;
-      }
+      cancelled = true;
     };
-  }, [apiKey, manualOnly, fieldKey, loadAndBind]);
+  }, [apiKey, manualOnly, fieldKey]);
 
   useEffect(() => {
-    if (!useServerSuggest) {
+    if (!useSuggestUi) {
       setPredictions([]);
       setListOpen(false);
       return;
@@ -265,6 +314,11 @@ export default function AddressAutocomplete({
       skipSuggestRef.current = false;
       return;
     }
+    // Wait for Maps when a browser key exists (avoid a flash of server calls).
+    if (apiKey && !mapsFailed && !mapsReady) {
+      return;
+    }
+
     const query = value.trim();
     if (query.length < MIN_QUERY_LEN) {
       setPredictions([]);
@@ -272,50 +326,138 @@ export default function AddressAutocomplete({
       setSuggestError(false);
       return;
     }
+
     if (debounceRef.current) window.clearTimeout(debounceRef.current);
     debounceRef.current = window.setTimeout(() => {
       abortRef.current?.abort();
       const controller = new AbortController();
       abortRef.current = controller;
-      void suggestAddresses(query, {
-        sessionToken: sessionTokenRef.current,
-        language: locale,
-      })
-        .then((data) => {
-          if (controller.signal.aborted) return;
-          setPredictions(data.predictions ?? []);
-          setListOpen((data.predictions ?? []).length > 0);
-          setActiveIndex(-1);
-          setSuggestError(false);
+
+      const applyPredictions = (rows: AddressPrediction[]) => {
+        if (controller.signal.aborted) return;
+        setPredictions(rows);
+        setListOpen(rows.length > 0);
+        setActiveIndex(-1);
+        setSuggestError(false);
+      };
+
+      const failSuggest = () => {
+        if (controller.signal.aborted) return;
+        setPredictions([]);
+        setListOpen(false);
+        setSuggestError(true);
+      };
+
+      const runServerSuggest = () =>
+        suggestAddresses(query, {
+          sessionToken: serverSessionTokenRef.current,
+          language: locale,
+        }).then((data) => applyPredictions(data.predictions ?? []));
+
+      if (useClientPlaces && window.google?.maps?.places) {
+        if (!mapsSessionTokenRef.current) {
+          mapsSessionTokenRef.current = newMapsSessionToken();
+        }
+        void clientPredict(query, {
+          sessionToken: mapsSessionTokenRef.current,
+          language: locale,
         })
-        .catch(() => {
-          if (controller.signal.aborted) return;
-          setPredictions([]);
-          setListOpen(false);
-          setSuggestError(true);
-        });
+          .then(applyPredictions)
+          .catch(() => {
+            // Browser key restricted / quota — use API suggest for this query.
+            void runServerSuggest().catch(failSuggest);
+          });
+        return;
+      }
+
+      void runServerSuggest().catch(failSuggest);
     }, SUGGEST_DEBOUNCE_MS);
+
     return () => {
       if (debounceRef.current) window.clearTimeout(debounceRef.current);
       abortRef.current?.abort();
     };
-  }, [useServerSuggest, value, locale]);
+  }, [
+    useSuggestUi,
+    useClientPlaces,
+    apiKey,
+    mapsFailed,
+    mapsReady,
+    value,
+    locale,
+  ]);
 
   const pickPrediction = async (prediction: AddressPrediction) => {
-    try {
-      const details = await fetchAddressDetails(prediction.place_id, {
-        sessionToken: sessionTokenRef.current,
-        language: locale,
-      });
-      sessionTokenRef.current = newServerSessionToken();
+    suppressBlurSyncRef.current = true;
+    if (blurSyncTimeoutRef.current != null) {
+      window.clearTimeout(blurSyncTimeoutRef.current);
+      blurSyncTimeoutRef.current = null;
+    }
+
+    const commit = (formatted: string, placeId: string, hasCivic: boolean) => {
       skipSuggestRef.current = true;
-      if (inputRef.current) inputRef.current.value = details.formatted_address;
-      onChange(details.formatted_address, details.place_id);
+      if (inputRef.current) inputRef.current.value = formatted;
+      setMissingStreetNumber(!hasCivic);
+      onChange(formatted, placeId);
       setPredictions([]);
       setListOpen(false);
       setSuggestError(false);
-    } catch {
-      setSuggestError(true);
+    };
+
+    try {
+      if (useClientPlaces && window.google?.maps?.places) {
+        if (!mapsSessionTokenRef.current) {
+          mapsSessionTokenRef.current = newMapsSessionToken();
+        }
+        const details = await clientPlaceDetails(prediction.place_id, {
+          sessionToken: mapsSessionTokenRef.current,
+          language: locale,
+        });
+        mapsSessionTokenRef.current = newMapsSessionToken();
+        const resolved = resolvePickedAddress({
+          detailsFormatted: details.formatted_address,
+          predictionDescription: prediction.description,
+          components: details.address_components,
+        });
+        commit(resolved.formatted, details.place_id, resolved.hasCivic);
+        return;
+      }
+
+      const details = await fetchAddressDetails(prediction.place_id, {
+        sessionToken: serverSessionTokenRef.current,
+        language: locale,
+      });
+      serverSessionTokenRef.current = newServerSessionToken();
+      const resolved = resolvePickedAddress({
+        detailsFormatted: details.formatted_address,
+        predictionDescription: prediction.description,
+      });
+      commit(resolved.formatted, details.place_id, resolved.hasCivic);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const incomplete =
+        (error instanceof ApiError && error.status === 400) ||
+        /street number/i.test(message);
+      // Server details often 400 on route-only place_ids; if the tapped row
+      // text has a civic, keep that text + place_id instead of failing.
+      if (incomplete && extractCivicNumber(prediction.description)) {
+        const resolved = resolvePickedAddress({
+          detailsFormatted: prediction.description,
+          predictionDescription: prediction.description,
+        });
+        commit(resolved.formatted, prediction.place_id, resolved.hasCivic);
+        return;
+      }
+      if (incomplete) {
+        setMissingStreetNumber(true);
+        setSuggestError(false);
+        if (inputRef.current) inputRef.current.value = prediction.description;
+        onChange(prediction.description, "");
+        setPredictions([]);
+        setListOpen(false);
+      } else {
+        setSuggestError(true);
+      }
     }
   };
 
@@ -330,33 +472,36 @@ export default function AddressAutocomplete({
         type="text"
         required={required}
         role="combobox"
-        aria-expanded={useServerSuggest && listOpen}
-        aria-controls={useServerSuggest ? listId : undefined}
-        aria-autocomplete={useServerSuggest ? "list" : undefined}
-        autoComplete={
-          apiKey && !manualOnly && !mapsFailed && !useServerSuggest
-            ? "off"
-            : "street-address"
-        }
+        aria-expanded={useSuggestUi && listOpen}
+        aria-controls={useSuggestUi ? listId : undefined}
+        aria-autocomplete={useSuggestUi ? "list" : undefined}
+        autoComplete={useSuggestUi ? "off" : "street-address"}
         defaultValue={value}
         onChange={(e) => {
-          onChange(e.target.value);
-          if (useServerSuggest) setListOpen(true);
+          const next = e.target.value;
+          setMissingStreetNumber(false);
+          onChange(next);
+          if (useSuggestUi) setListOpen(true);
         }}
         onBlur={() => {
-          window.setTimeout(() => {
+          if (blurSyncTimeoutRef.current != null) {
+            window.clearTimeout(blurSyncTimeoutRef.current);
+          }
+          blurSyncTimeoutRef.current = window.setTimeout(() => {
+            blurSyncTimeoutRef.current = null;
             setListOpen(false);
+            if (suppressBlurSyncRef.current) {
+              suppressBlurSyncRef.current = false;
+              return;
+            }
             syncInputFromProp();
-          }, 150);
+          }, 300);
         }}
         onFocus={() => {
-          if (!manualOnly && apiKey && !mapsFailed && !autocompleteRef.current) {
-            loadAndBind(bindGenerationRef.current);
-          }
-          if (useServerSuggest && predictions.length) setListOpen(true);
+          if (useSuggestUi && predictions.length) setListOpen(true);
         }}
         onKeyDown={(e) => {
-          if (!useServerSuggest || !listOpen || predictions.length === 0) return;
+          if (!useSuggestUi || !listOpen || predictions.length === 0) return;
           if (e.key === "ArrowDown" || e.key === "ArrowUp") {
             e.preventDefault();
             const key = e.key;
@@ -377,14 +522,18 @@ export default function AddressAutocomplete({
             : t(locale, "addressPickHint")
         }
       />
-      {useServerSuggest && listOpen && predictions.length > 0 ? (
+      {useSuggestUi && listOpen && predictions.length > 0 ? (
         <ul
           id={listId}
           role="listbox"
           className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-md border border-[#e7e5e4] bg-white py-1 shadow-md"
         >
           {predictions.map((prediction, index) => (
-            <li key={prediction.place_id} role="option" aria-selected={index === activeIndex}>
+            <li
+              key={prediction.place_id}
+              role="option"
+              aria-selected={index === activeIndex}
+            >
               <button
                 type="button"
                 className={`block w-full px-3 py-2 text-left text-sm ${
@@ -401,8 +550,20 @@ export default function AddressAutocomplete({
           ))}
         </ul>
       ) : null}
-      {suggestError && useServerSuggest ? (
-        <p className="mt-1 text-xs text-[#78716c]">{t(locale, "addressSuggestionsUnavailable")}</p>
+      {!manualOnly ? (
+        <span className="mt-1 block text-xs text-[#78716c]">
+          {t(locale, "addressStreetNumberHint")}
+        </span>
+      ) : null}
+      {missingStreetNumber ? (
+        <p className="mt-1 text-xs text-[#b45309]" role="alert">
+          {t(locale, "validationAddressMissingStreetNumber")}
+        </p>
+      ) : null}
+      {suggestError && useSuggestUi ? (
+        <p className="mt-1 text-xs text-[#78716c]">
+          {t(locale, "addressSuggestionsUnavailable")}
+        </p>
       ) : null}
     </label>
   );

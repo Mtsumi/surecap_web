@@ -1,5 +1,7 @@
 /** Safe post-login redirect for admin deep links (email, bookmarks). */
-export function safeAdminLoginNext(raw: string | null | undefined): string | null {
+export function safeAdminLoginNext(
+  raw: string | null | undefined
+): string | null {
   if (!raw) return null;
   const path = raw.trim();
   if (!path.startsWith("/admin/")) return null;

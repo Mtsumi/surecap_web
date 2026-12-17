@@ -6,16 +6,19 @@ import { useCallback, useEffect, useState } from "react";
 import {
   MaintenanceTicket,
   MaintenanceWorker,
-  acknowledgeMaintenanceTicket,
   adminMe,
   approveMaintenanceClose,
   assignMaintenanceWorker,
   completeMaintenanceJob,
+  getBrowserPunchGps,
   getMaintenanceTicket,
+  getMaintenanceTicketTenantContact,
   listMaintenanceWorkers,
   postMaintenanceOwnerDecision,
+  proposeMaintenanceVisit,
   startMaintenanceJob,
   uploadMaintenanceTicketAttachment,
+  UnitTenantContact,
 } from "@/lib/adminApi";
 import { useAdminLocaleContext } from "../../AdminLocaleContext";
 import { adminUi } from "@/lib/adminUi";
@@ -44,18 +47,39 @@ export default function MaintenanceDetailPage() {
   const [ticket, setTicket] = useState<MaintenanceTicket | null>(null);
   const [viewerId, setViewerId] = useState<number | null>(null);
   const [isSuper, setIsSuper] = useState(false);
-  const [isMm, setIsMm] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [decisionBusy, setDecisionBusy] = useState(false);
   const [uploadBusy, setUploadBusy] = useState(false);
-  const [etaLocal, setEtaLocal] = useState("");
   const [workers, setWorkers] = useState<MaintenanceWorker[]>([]);
   const [workerId, setWorkerId] = useState<number | "">("");
   const [mmBusy, setMmBusy] = useState(false);
   const [workerBusy, setWorkerBusy] = useState(false);
+  const [canAssign, setCanAssign] = useState(false);
+  const [canClose, setCanClose] = useState(false);
+  const [canViewContact, setCanViewContact] = useState(false);
+  const [tenantContact, setTenantContact] = useState<UnitTenantContact | null>(null);
+  const [contactMissing, setContactMissing] = useState(false);
+  const [contactError, setContactError] = useState<string | null>(null);
+  const [visitVacant, setVisitVacant] = useState(false);
+  const [visitEmail, setVisitEmail] = useState("");
+  const [rescheduleOpen, setRescheduleOpen] = useState(false);
+  const [visitStart, setVisitStart] = useState(() => {
+    const d = new Date();
+    d.setMinutes(0, 0, 0);
+    d.setHours(d.getHours() + 2);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  });
+  const [visitEnd, setVisitEnd] = useState(() => {
+    const d = new Date();
+    d.setMinutes(0, 0, 0);
+    d.setHours(d.getHours() + 4);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  });
 
   const reportError = useCallback((msg: string) => setError(msg), []);
 
@@ -74,12 +98,47 @@ export default function MaintenanceDetailPage() {
         setTicket(data);
         setViewerId(user.id);
         setIsSuper(user.is_super_admin);
-        const mm = user.is_super_admin || user.maintenance_role === "maintenance_manager";
-        setIsMm(mm);
-        if (mm) {
+        const assign =
+          user.is_super_admin || user.maintenance_role === "maintenance_manager";
+        const close =
+          user.is_super_admin || user.maintenance_role === "maintenance_manager";
+        const viewContact =
+          Boolean(data.unit_id) &&
+          (user.is_super_admin ||
+            user.maintenance_role === "maintenance_manager" ||
+            user.maintenance_role === "assistant_property_manager" ||
+            user.maintenance_role === "property_administrator" ||
+            user.maintenance_role === "janitor" ||
+            data.assigned_worker_id === user.id);
+        setCanAssign(assign);
+        setCanClose(close);
+        setCanViewContact(viewContact);
+        if (assign) {
           listMaintenanceWorkers()
             .then(setWorkers)
             .catch(() => setWorkers([]));
+        }
+        if (viewContact) {
+          getMaintenanceTicketTenantContact(ticketId)
+            .then((c) => {
+              setTenantContact(c);
+              setContactMissing(false);
+              setContactError(null);
+            })
+            .catch((e) => {
+              setTenantContact(null);
+              const msg = e instanceof Error ? e.message : "";
+              const missing =
+                /no tenant contact/i.test(msg) || /has no unit/i.test(msg);
+              setContactMissing(missing);
+              setContactError(
+                missing ? null : t("maintenanceTenantContactLoadError")
+              );
+            });
+        } else {
+          setTenantContact(null);
+          setContactMissing(false);
+          setContactError(null);
         }
       })
       .catch((e) => {
@@ -115,23 +174,6 @@ export default function MaintenanceDetailPage() {
       setError(formatAdminFetchError(e, locale, t("maintenanceError")));
     } finally {
       setDecisionBusy(false);
-    }
-  };
-
-  const onAck = async () => {
-    if (mmBusy || !etaLocal) return;
-    setMmBusy(true);
-    setError(null);
-    setMessage(null);
-    try {
-      const iso = new Date(etaLocal).toISOString();
-      const updated = await acknowledgeMaintenanceTicket(ticketId, iso);
-      setTicket(updated);
-      setMessage(t("maintenanceDecisionSaved"));
-    } catch (e) {
-      setError(formatAdminFetchError(e, locale, t("maintenanceError")));
-    } finally {
-      setMmBusy(false);
     }
   };
 
@@ -238,14 +280,6 @@ export default function MaintenanceDetailPage() {
             {t("maintenanceOpenedBy").replace("{email}", ticket.opened_by_email)}
           </p>
         ) : null}
-        {ticket.estimated_completion_at ? (
-          <p className="text-sm text-[var(--ml-steel)]">
-            {t("maintenanceEtaLabel").replace(
-              "{date}",
-              new Date(ticket.estimated_completion_at).toLocaleString(locale === "fr" ? "fr-CA" : "en-CA")
-            )}
-          </p>
-        ) : null}
         {ticket.assigned_worker_id ? (
           <p className="text-sm text-[var(--ml-steel)]">
             {viewerId === ticket.assigned_worker_id
@@ -272,6 +306,62 @@ export default function MaintenanceDetailPage() {
           </p>
         </div>
       </div>
+
+      {canViewContact ? (
+        <div className={`${adminUi.card} ${adminUi.cardPad} mt-6 space-y-2`}>
+          <h2 className={adminUi.sectionTitle}>{t("maintenanceTenantContactTitle")}</h2>
+          {tenantContact ? (
+            <>
+              {tenantContact.is_vacant ? (
+                <p className="text-sm font-medium text-[var(--ml-pine)]">
+                  {t("maintenanceTenantContactVacant")}
+                </p>
+              ) : null}
+              {tenantContact.tenant_name ? (
+                <p className="font-semibold text-[var(--ml-ink)]">{tenantContact.tenant_name}</p>
+              ) : null}
+              <p className="text-xs font-semibold uppercase text-[var(--ml-steel)]">
+                {t("maintenanceTenantContactPhones")}
+              </p>
+              {(tenantContact.phones || []).length ? (
+                <ul className="space-y-1 text-sm">
+                  {tenantContact.phones.map((phone) => (
+                    <li key={phone}>
+                      <a className="text-[var(--ml-brick)] underline" href={`tel:${phone}`}>
+                        {phone}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-[var(--ml-steel)]">—</p>
+              )}
+              <p className="text-xs font-semibold uppercase text-[var(--ml-steel)]">
+                {t("maintenanceTenantContactEmails")}
+              </p>
+              {(tenantContact.emails || []).length ? (
+                <ul className="space-y-1 text-sm">
+                  {tenantContact.emails.map((email) => (
+                    <li key={email}>
+                      <a className="text-[var(--ml-brick)] underline" href={`mailto:${email}`}>
+                        {email}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-[var(--ml-steel)]">—</p>
+              )}
+            </>
+          ) : contactMissing ? (
+            <p className="text-sm text-[var(--ml-steel)]">{t("maintenanceTenantContactNone")}</p>
+          ) : contactError ? (
+            <p className="text-sm text-[var(--ml-brick)]">{contactError}</p>
+          ) : (
+            <p className="text-sm text-[var(--ml-steel)]">{t("loading")}</p>
+          )}
+        </div>
+      ) : null}
 
       <div className={`${adminUi.card} ${adminUi.cardPad} mt-6`}>
         <h2 className={adminUi.sectionTitle}>{t("maintenanceIssuePhotos")}</h2>
@@ -304,33 +394,10 @@ export default function MaintenanceDetailPage() {
         ) : null}
       </div>
 
-      {isMm && ticket.status === "open" ? (
-        <div className={`${adminUi.card} ${adminUi.cardPad} mt-6 space-y-4`}>
-          <h2 className={adminUi.sectionTitle}>{t("maintenanceAckTitle")}</h2>
-          <label className="block text-sm text-[var(--ml-steel)]">
-            {t("maintenanceAckEta")}
-            <input
-              type="datetime-local"
-              className={adminUi.input}
-              value={etaLocal}
-              onChange={(e) => setEtaLocal(e.target.value)}
-              disabled={mmBusy}
-            />
-          </label>
-          <button
-            type="button"
-            className={adminUi.btnPrimary}
-            disabled={mmBusy || !etaLocal}
-            onClick={() => void onAck()}
-          >
-            {t("maintenanceAckSubmit")}
-          </button>
-        </div>
-      ) : null}
-
-      {isMm && ticket.status === "acknowledged" ? (
+      {canAssign && (ticket.status === "open" || ticket.status === "acknowledged") ? (
         <div className={`${adminUi.card} ${adminUi.cardPad} mt-6 space-y-4`}>
           <h2 className={adminUi.sectionTitle}>{t("maintenanceAssignTitle")}</h2>
+          <p className="text-sm text-[var(--ml-steel)]">{t("maintenanceAssignHint")}</p>
           <label className="block text-sm text-[var(--ml-steel)]">
             {t("maintenanceSelectWorker")}
             <select
@@ -358,19 +425,21 @@ export default function MaintenanceDetailPage() {
         </div>
       ) : null}
 
-      {isAssignee && ticket.status === "assigned" ? (
+      {isAssignee && ticket.status === "scheduled" ? (
         <div className={`${adminUi.card} ${adminUi.cardPad} mt-6 space-y-4`}>
           <h2 className={adminUi.sectionTitle}>{t("maintenanceWorkerStartTitle")}</h2>
           <button
             type="button"
             className={adminUi.btnPrimary}
-            disabled={workerBusy}
+            disabled={workerBusy || rescheduleOpen}
             onClick={() => {
               setWorkerBusy(true);
               setError(null);
-              startMaintenanceJob(ticketId)
+              void getBrowserPunchGps()
+                .then((gps) => startMaintenanceJob(ticketId, gps))
                 .then((updated) => {
                   setTicket(updated);
+                  setRescheduleOpen(false);
                   setMessage(t("maintenanceDecisionSaved"));
                 })
                 .catch((e) =>
@@ -381,6 +450,132 @@ export default function MaintenanceDetailPage() {
           >
             {t("maintenanceWorkerStartSubmit")}
           </button>
+        </div>
+      ) : null}
+
+      {isAssignee && ticket.status === "scheduled" && !rescheduleOpen ? (
+        <div className={`${adminUi.card} ${adminUi.cardPad} mt-6 space-y-3`}>
+          <h2 className={adminUi.sectionTitle}>{t("maintenanceProposeVisitScheduled")}</h2>
+          {ticket.visit_window_start && ticket.visit_window_end ? (
+            <p className="text-sm text-[var(--ml-ink)]">
+              {new Date(ticket.visit_window_start).toLocaleString()} –{" "}
+              {new Date(ticket.visit_window_end).toLocaleString()}
+            </p>
+          ) : null}
+          {ticket.visit_vacant ? (
+            <p className="text-sm text-[var(--ml-steel)]">{t("maintenanceProposeVisitVacant")}</p>
+          ) : ticket.visit_notify_email ? (
+            <p className="text-sm text-[var(--ml-steel)]">{ticket.visit_notify_email}</p>
+          ) : null}
+          <button
+            type="button"
+            className={adminUi.btnSecondary}
+            onClick={() => setRescheduleOpen(true)}
+          >
+            {t("maintenanceProposeVisitReschedule")}
+          </button>
+        </div>
+      ) : null}
+
+      {isAssignee &&
+      (ticket.status === "assigned" ||
+        ticket.status === "awaiting_tenant" ||
+        (ticket.status === "scheduled" && rescheduleOpen)) ? (
+        <div className={`${adminUi.card} ${adminUi.cardPad} mt-6 space-y-4`}>
+          <h2 className={adminUi.sectionTitle}>
+            {ticket.status === "scheduled"
+              ? t("maintenanceProposeVisitReschedule")
+              : t("maintenanceProposeVisitTitle")}
+          </h2>
+          <p className="text-sm text-[var(--ml-steel)]">{t("maintenanceProposeVisitHint")}</p>
+          {ticket.status === "awaiting_tenant" ? (
+            <p className="text-sm text-[var(--ml-steel)]">
+              {ticket.tenant_reply === "no"
+                ? t("maintenanceProposeVisitDeclined")
+                : t("maintenanceProposeVisitWaiting")}
+            </p>
+          ) : null}
+          {ticket.status === "scheduled" ? (
+            <button
+              type="button"
+              className="text-sm underline text-[var(--ml-steel)]"
+              onClick={() => setRescheduleOpen(false)}
+              disabled={workerBusy}
+            >
+              {t("maintenanceProposeVisitCancelReschedule")}
+            </button>
+          ) : null}
+          <label className="flex items-center gap-2 text-sm text-[var(--ml-ink)]">
+            <input
+              type="checkbox"
+              checked={visitVacant}
+              onChange={(e) => setVisitVacant(e.target.checked)}
+            />
+            {t("maintenanceProposeVisitVacant")}
+          </label>
+          {!visitVacant ? (
+            <label className="block text-sm text-[var(--ml-steel)]">
+              {t("maintenanceProposeVisitEmail")}
+              <input
+                className={adminUi.input}
+                type="email"
+                value={visitEmail}
+                onChange={(e) => setVisitEmail(e.target.value)}
+              />
+            </label>
+          ) : null}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block text-sm text-[var(--ml-steel)]">
+              {t("maintenanceProposeVisitStart")}
+              <input
+                className={adminUi.input}
+                type="datetime-local"
+                value={visitStart}
+                onChange={(e) => setVisitStart(e.target.value)}
+              />
+            </label>
+            <label className="block text-sm text-[var(--ml-steel)]">
+              {t("maintenanceProposeVisitEnd")}
+              <input
+                className={adminUi.input}
+                type="datetime-local"
+                value={visitEnd}
+                onChange={(e) => setVisitEnd(e.target.value)}
+              />
+            </label>
+          </div>
+          <button
+            type="button"
+            className={adminUi.btnPrimary}
+            disabled={workerBusy || (!visitVacant && !visitEmail.trim())}
+            onClick={() => {
+              setWorkerBusy(true);
+              setError(null);
+              proposeMaintenanceVisit(ticketId, {
+                window_start: new Date(visitStart).toISOString(),
+                window_end: new Date(visitEnd).toISOString(),
+                vacant: visitVacant,
+                notify_email: visitVacant ? null : visitEmail.trim(),
+                locale,
+              })
+                .then((updated) => {
+                  setTicket(updated);
+                  setRescheduleOpen(false);
+                  setMessage(t("maintenanceDecisionSaved"));
+                })
+                .catch((e) =>
+                  setError(formatAdminFetchError(e, locale, t("maintenanceError")))
+                )
+                .finally(() => setWorkerBusy(false));
+            }}
+          >
+            {t("maintenanceProposeVisitSubmit")}
+          </button>
+          {ticket.status === "assigned" ? (
+            <p className="text-xs text-[var(--ml-steel)]">
+              {t("maintenanceWorkerStartNeedSchedule")}
+            </p>
+          ) : null}
         </div>
       ) : null}
 
@@ -395,7 +590,8 @@ export default function MaintenanceDetailPage() {
             onClick={() => {
               setWorkerBusy(true);
               setError(null);
-              completeMaintenanceJob(ticketId)
+              void getBrowserPunchGps()
+                .then((gps) => completeMaintenanceJob(ticketId, gps))
                 .then((updated) => {
                   setTicket(updated);
                   setMessage(t("maintenanceDecisionSaved"));
@@ -411,7 +607,7 @@ export default function MaintenanceDetailPage() {
         </div>
       ) : null}
 
-      {isMm && ticket.status === "pending_manager_close" ? (
+      {canClose && ticket.status === "pending_manager_close" ? (
         <div className={`${adminUi.card} ${adminUi.cardPad} mt-6 space-y-4`}>
           <h2 className={adminUi.sectionTitle}>{t("maintenanceApproveCloseTitle")}</h2>
           <button

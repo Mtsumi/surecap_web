@@ -4,6 +4,9 @@ import {
   formatSoquijScreeningPreview,
   formatTalFailure,
   formatTalScreeningPreview,
+  SOQUIJ_SEARCH_URL,
+  soquijManualSearchQuery,
+  soquijOffersManualSearch,
 } from "./jobMessageFormat";
 
 describe("formatTalFailure", () => {
@@ -40,6 +43,63 @@ describe("formatSoquijFailure", () => {
   it("maps no_family_name in FR", () => {
     const copy = formatSoquijFailure({ error_code: "no_family_name" }, "fr");
     expect(copy?.title).toMatch(/famille/i);
+  });
+
+  it("maps usage_policy_block without urging immediate re-run", () => {
+    const copy = formatSoquijFailure({ error_code: "usage_policy_block" }, "en");
+    expect(copy?.title).toMatch(/usage policy/i);
+    expect(copy?.detail.toLowerCase()).toMatch(/do not re-run right away/);
+    expect(copy?.detail).not.toMatch(/—/);
+  });
+
+  it("appends manual search query for usage_policy_block", () => {
+    const copy = formatSoquijFailure(
+      {
+        status: "failed",
+        error_code: "usage_policy_block",
+        query: "Jean Tremblay",
+      },
+      "en"
+    );
+    expect(copy?.detail).toMatch(/Jean Tremblay/);
+    expect(copy?.detail.toLowerCase()).toMatch(/manual search/);
+  });
+
+  it("maps captcha_error", () => {
+    const copy = formatSoquijFailure({ error_code: "captcha_error" }, "en");
+    expect(copy?.title).toMatch(/captcha/i);
+    expect(copy?.detail).toMatch(/CAPTCHA_API_KEY/);
+  });
+});
+
+describe("soquij manual search helpers", () => {
+  it("exposes the public SOQUIJ home URL", () => {
+    expect(SOQUIJ_SEARCH_URL).toMatch(/^https:\/\/citoyens\.soquij\.qc\.ca\/?$/);
+  });
+
+  it("reads query for paste into SOQUIJ", () => {
+    expect(soquijManualSearchQuery({ query: "  Ada Lovelace  " })).toBe(
+      "Ada Lovelace"
+    );
+    expect(
+      soquijManualSearchQuery({ queries: ["Ada Lovelace", "A Lovelace"] })
+    ).toBe("Ada Lovelace");
+  });
+
+  it("skips manual offer when family name is missing", () => {
+    expect(
+      soquijOffersManualSearch({
+        status: "skipped",
+        error_code: "no_family_name",
+      })
+    ).toBe(false);
+    expect(
+      soquijOffersManualSearch({
+        status: "failed",
+        error_code: "usage_policy_block",
+        query: "x",
+      })
+    ).toBe(true);
   });
 });
 

@@ -11,7 +11,11 @@ import {
   employmentSkipsIncomeReferences,
   parseMonthlyNetIncome,
 } from "./incomeUpload";
-import { isPickedCanadianAddress } from "./canadianPostal";
+import {
+  canadianAddressHasCivic,
+  hasCanadianPostal,
+  isPickedCanadianAddress,
+} from "./canadianPostal";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -33,9 +37,17 @@ export type ApplyValidationCode =
   | "guarantor_address_not_quebec"
   | "guarantor_required_pays"
   | "pick_google_address"
+  | "address_missing_street_number"
   | "invite_email_mismatch";
 
-export type ApplyFormStep = "personal" | "addresses" | "housing" | "references" | "other";
+export type ApplyFormStep =
+  | "contact"
+  | "documents"
+  | "personal"
+  | "addresses"
+  | "housing"
+  | "references"
+  | "other";
 
 export type AddressDatesInput = {
   current_address: string;
@@ -352,6 +364,15 @@ export function addressFieldErrors(fields: AddressDatesInput): ApplyFieldErrors 
   } else if (
     requireGooglePick &&
     !fields.address_not_in_canada &&
+    !canadianAddressHasCivic(fields.current_address) &&
+    (isPickedCanadianAddress(fields.current_address, fields.current_place_id) ||
+      hasCanadianPostal(fields.current_address))
+  ) {
+    // Route-level Google pick (with or without place_id after a rejected details call).
+    errors.current_address = "address_missing_street_number";
+  } else if (
+    requireGooglePick &&
+    !fields.address_not_in_canada &&
     !isPickedCanadianAddress(fields.current_address, fields.current_place_id)
   ) {
     errors.current_address = "pick_google_address";
@@ -400,6 +421,14 @@ export function addressFieldErrors(fields: AddressDatesInput): ApplyFieldErrors 
   const previousText = fields.previous_address.trim();
   if (previousText) {
     if (
+      requireGooglePick &&
+      !fields.address_not_in_canada &&
+      !canadianAddressHasCivic(previousText) &&
+      (isPickedCanadianAddress(previousText, fields.previous_place_id) ||
+        hasCanadianPostal(previousText))
+    ) {
+      errors.previous_address = "address_missing_street_number";
+    } else if (
       requireGooglePick &&
       !fields.address_not_in_canada &&
       !isPickedCanadianAddress(previousText, fields.previous_place_id)
@@ -498,6 +527,7 @@ export function stepForValidationCode(code: ApplyValidationCode): ApplyFormStep 
     case "address_date_in_future":
     case "address_dates_chain":
     case "pick_google_address":
+    case "address_missing_street_number":
       return "addresses";
     default:
       return "personal";
@@ -513,14 +543,14 @@ export function findFirstValidationIssue(
   }
 
   const personal = validatePersonalStep(input.email);
-  if (personal) return { code: personal, step: "personal" };
+  if (personal) return { code: personal, step: "contact" };
 
-  // Phone is required on the primary personal step (blank is not OK here).
+  // Phone is required on the contact step (blank is not OK here).
   if (!input.phone.trim()) {
-    return { code: "required", step: "personal" };
+    return { code: "required", step: "contact" };
   }
   const applicantPhone = validatePhoneFormat(input.phone);
-  if (applicantPhone) return { code: applicantPhone, step: "personal" };
+  if (applicantPhone) return { code: applicantPhone, step: "contact" };
 
   const addresses = validateAddressesStep(input);
   if (addresses) return { code: addresses, step: "addresses" };

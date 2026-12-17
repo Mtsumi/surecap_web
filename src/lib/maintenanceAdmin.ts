@@ -24,9 +24,11 @@ export const MAINTENANCE_STATUSES = [
   "closed",
 ] as const;
 
+/** Roles shown in Team UI (legacy janitor is migrated server-side to PA). */
 export const MAINTENANCE_ROLES = [
   "staff",
-  "janitor",
+  "property_administrator",
+  "assistant_property_manager",
   "maintenance_manager",
   "worker",
 ] as const;
@@ -55,21 +57,112 @@ export function canAccessMaintenance(user: AdminUser | null | undefined): boolea
   return Boolean(user.maintenance_role);
 }
 
-/** Maintenance-role users who are not super admin should not see screening/building nav. */
+/** Keep the Tenants navigation aligned with the API's role gate. */
+export function canAccessTenantDirectory(
+  user: AdminUser | null | undefined
+): boolean {
+  if (!user?.active) return false;
+  if (user.is_super_admin || !user.maintenance_role) return true;
+  return [
+    "assistant_property_manager",
+    "maintenance_manager",
+    "property_administrator",
+    "janitor",
+  ].includes(user.maintenance_role);
+}
+
+/**
+ * Applications console (Steve Nov 2026):
+ * APM + PA (building-scoped) + classic/super admin — not staff / MM / worker.
+ */
+export function canAccessApplications(user: AdminUser | null | undefined): boolean {
+  if (!user?.active) return false;
+  if (user.is_super_admin) return true;
+  const role = user.maintenance_role;
+  if (!role) return true;
+  if (
+    role === "staff" ||
+    role === "maintenance_manager" ||
+    role === "worker"
+  ) {
+    return false;
+  }
+  return (
+    role === "assistant_property_manager" ||
+    role === "property_administrator" ||
+    role === "janitor"
+  );
+}
+
+/** Post-login / index landing — never send staff/MM/worker to Applications. */
+export function adminHomePath(user: AdminUser | null | undefined): string {
+  if (!user?.active) return "/admin/login";
+  if (user.must_change_password) return "/admin/account?required=1";
+  if (canAccessApplications(user)) return "/admin/applications";
+  if (canAccessMaintenance(user)) return "/admin/maintenance";
+  return "/admin/account";
+}
+
+/** Staff / MM / worker — maintenance (+ account) only. */
 export function isMaintenanceOnlyUser(user: AdminUser | null | undefined): boolean {
   if (!user?.active) return false;
   if (user.is_super_admin) return false;
-  return Boolean(user.maintenance_role);
+  if (!user.maintenance_role) return false;
+  return !canAccessApplications(user);
+}
+
+/**
+ * PA / APM with applications: Applications + Maintenance + Account
+ * (not Buildings / Listings / Team).
+ */
+export function isApplicationsPlusMaintenanceNav(
+  user: AdminUser | null | undefined
+): boolean {
+  if (!user?.active || user.is_super_admin) return false;
+  const role = user.maintenance_role;
+  return (
+    role === "assistant_property_manager" ||
+    role === "property_administrator" ||
+    role === "janitor"
+  );
+}
+
+/** ``null`` = unrestricted; otherwise PA building ids for Applications filters. */
+export function applicationsBuildingScope(
+  user: AdminUser | null | undefined
+): number[] | null {
+  if (!user || user.is_super_admin) return null;
+  const role = user.maintenance_role;
+  if (
+    role === "property_administrator" ||
+    role === "janitor"
+  ) {
+    return user.janitor_building_ids ?? [];
+  }
+  return null;
 }
 
 export function buildingsForMaintenanceUser<T extends { id: number }>(
   user: AdminUser | null | undefined,
   buildings: T[]
 ): T[] {
-  if (!user || user.is_super_admin || user.maintenance_role !== "janitor") {
+  const scoped =
+    user?.maintenance_role === "property_administrator" ||
+    user?.maintenance_role === "janitor";
+  if (!user || user.is_super_admin || !scoped) {
     return buildings;
   }
   const allowed = new Set(user.janitor_building_ids ?? []);
+  return buildings.filter((b) => allowed.has(b.id));
+}
+
+export function buildingsForApplicationsUser<T extends { id: number }>(
+  user: AdminUser | null | undefined,
+  buildings: T[]
+): T[] {
+  const scope = applicationsBuildingScope(user);
+  if (scope == null) return buildings;
+  const allowed = new Set(scope);
   return buildings.filter((b) => allowed.has(b.id));
 }
 
@@ -83,7 +176,7 @@ const STATUS_LABEL_FR: Record<string, string> = {
   awaiting_tenant: "En attente locataire",
   scheduled: "Planifié",
   in_progress: "En cours",
-  pending_manager_close: "À fermer",
+  pending_manager_close: "En attente de revue",
   closed: "Terminé",
 };
 
@@ -97,7 +190,7 @@ const STATUS_LABEL_EN: Record<string, string> = {
   awaiting_tenant: "Awaiting tenant",
   scheduled: "Scheduled",
   in_progress: "In progress",
-  pending_manager_close: "Pending close",
+  pending_manager_close: "Awaiting review",
   closed: "Closed",
 };
 
@@ -122,18 +215,26 @@ const CATEGORY_LABEL_EN: Record<string, string> = {
 };
 
 const ROLE_LABEL_FR: Record<string, string> = {
-  staff: "Personnel",
-  janitor: "Concierge",
+  staff: "Personnel (sans billets)",
+  property_administrator: "Administrateur de propriété",
+  assistant_property_manager: "Adjoint à la gestion",
+  janitor: "Administrateur de propriété",
   maintenance_manager: "Gestionnaire entretien",
   worker: "Technicien",
 };
 
 const ROLE_LABEL_EN: Record<string, string> = {
-  staff: "Staff",
-  janitor: "Janitor",
+  staff: "Staff (no tickets)",
+  property_administrator: "Property administrator",
+  assistant_property_manager: "Assistant property manager",
+  janitor: "Property administrator",
   maintenance_manager: "Maintenance manager",
   worker: "Worker",
 };
+
+export function roleNeedsBuildings(role: string | null | undefined): boolean {
+  return role === "property_administrator" || role === "janitor";
+}
 
 export function maintenanceStatusLabel(status: string, locale: Locale): string {
   const map = locale === "fr" ? STATUS_LABEL_FR : STATUS_LABEL_EN;

@@ -1,6 +1,12 @@
 import { clearAdminToken, getAdminToken } from "./adminAuth";
 import { AdminNetworkError, isAdminNetworkError } from "./adminFetchError";
 import type { MemberDocument } from "./adminDocuments";
+import type { JanitorReviewChecklist } from "./janitorChecklist";
+
+export type {
+  JanitorReviewChecklist,
+  MemberChecklistFlags,
+} from "./janitorChecklist";
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -88,6 +94,9 @@ export type ApplicationMember = {
   additional_monthly_net_income?: number | null;
   documents?: MemberDocument[];
   identity?: MemberIdentityStatus | null;
+  credit_consent_signed?: boolean;
+  credit_consent_signature_pending?: boolean;
+  can_upload_documents?: boolean;
 };
 
 export type MemberIdentityStatus = {
@@ -119,12 +128,6 @@ export type HouseholdAffordability = {
   ocr_ratio: number | null;
   ocr_tone: string;
   ocr_label: string;
-};
-
-export type JanitorReviewChecklist = {
-  called_employer: boolean;
-  called_landlord: boolean;
-  checked_social: boolean;
 };
 
 export type ApplicationDetail = {
@@ -197,6 +200,20 @@ export type ApplicationDetail = {
   credit_check_requested_at?: string | null;
   accepted_at?: string | null;
   janitor_reviewed_at?: string | null;
+  /** True while draft/collecting/submitted — ops may attach ID/income docs. */
+  docs_editable?: boolean;
+};
+
+export type UploadQuality = {
+  level: "ok" | "warn" | "fail";
+  flags: string[];
+  message?: string | null;
+  upload_generation: number;
+};
+
+export type AdminMemberUploadResult = {
+  application: ApplicationDetail;
+  quality: UploadQuality;
 };
 
 export type ApplicationList = {
@@ -226,12 +243,16 @@ export type BuildingAdmin = {
   active: boolean;
   janitor_email: string | null;
   janitor_phone: string | null;
+  dropbox_area?: string | null;
+  vericlock_job_guid?: string | null;
+  vericlock_route_job_guid?: string | null;
 };
 
 export type UnitPhotoAdmin = {
   id: string;
   filename: string;
   url: string;
+  kind?: "image" | "video";
 };
 
 export type UnitAdmin = {
@@ -330,10 +351,14 @@ async function adminPublicPost(path: string, payload: object): Promise<string> {
   return body?.message || "Success";
 }
 
-export function adminLogin(email: string, password: string) {
+export function adminLogin(
+  email: string,
+  password: string,
+  remember_me = false
+) {
   return adminFetch<AdminLoginResponse>("/admin/auth/login", {
     method: "POST",
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ email, password, remember_me }),
   });
 }
 
@@ -375,6 +400,37 @@ export function getApplication(id: number) {
   return adminFetch<ApplicationDetail>(`/admin/applications/${id}`);
 }
 
+export async function uploadAdminMemberDocument(
+  applicationId: number,
+  memberId: number,
+  documentType: string,
+  file: File
+): Promise<AdminMemberUploadResult> {
+  const form = new FormData();
+  form.append("document_type", documentType);
+  form.append("file", file, file.name || "upload");
+  return adminFetch<AdminMemberUploadResult>(
+    `/admin/applications/${applicationId}/members/${memberId}/uploads`,
+    { method: "POST", body: form }
+  );
+}
+
+export function requestAdminCreditSignature(
+  applicationId: number,
+  memberId: number,
+  locale?: "fr" | "en"
+): Promise<ApplicationDetail> {
+  const params = new URLSearchParams();
+  if (locale) params.set("locale", locale);
+  const q = params.toString();
+  return adminFetch<ApplicationDetail>(
+    `/admin/applications/${applicationId}/members/${memberId}/request-credit-signature${
+      q ? `?${q}` : ""
+    }`,
+    { method: "POST" }
+  );
+}
+
 export function getApplicationJobs(id: number) {
   return adminFetch<ApplicationJob[]>(`/admin/applications/${id}/jobs`);
 }
@@ -386,6 +442,20 @@ export function startCorpiqScreening(
 ) {
   return adminFetch<ApplicationJob>(
     `/admin/applications/${applicationId}/members/${memberId}/corpiq-screening`,
+    {
+      method: "POST",
+      body: JSON.stringify({ force: Boolean(opts?.force) }),
+    }
+  );
+}
+
+export function startSoquijScreening(
+  applicationId: number,
+  memberId: number,
+  opts?: { force?: boolean }
+) {
+  return adminFetch<ApplicationJob>(
+    `/admin/applications/${applicationId}/members/${memberId}/soquij-screening`,
     {
       method: "POST",
       body: JSON.stringify({ force: Boolean(opts?.force) }),
@@ -523,7 +593,16 @@ export function listUnitsAdmin(buildingId: number) {
 /** PATCH building settings; blank janitor_email/phone clears that field. */
 export function updateBuildingAdmin(
   buildingId: number,
-  data: Partial<Pick<BuildingAdmin, "janitor_email" | "janitor_phone">>
+  data: Partial<
+    Pick<
+      BuildingAdmin,
+      | "janitor_email"
+      | "janitor_phone"
+      | "dropbox_area"
+      | "vericlock_job_guid"
+      | "vericlock_route_job_guid"
+    >
+  >
 ) {
   return adminFetch<BuildingAdmin>(`/admin/buildings/${buildingId}`, {
     method: "PATCH",
@@ -628,9 +707,29 @@ export type MaintenanceTicket = {
   assigned_worker_id: number | null;
   assigned_worker_email?: string | null;
   assigned_worker_display_name?: string | null;
+  visit_window_start?: string | null;
+  visit_window_end?: string | null;
+  visit_vacant?: boolean;
+  visit_notify_email?: string | null;
+  visit_notify_phone?: string | null;
+  visit_proposed_at?: string | null;
+  tenant_notice_sent_at?: string | null;
+  tenant_reply?: string | null;
+  tenant_replied_at?: string | null;
+  clock_state?: "clocked_in" | "clocked_out";
+  clock_started_at?: string | null;
   created_at: string;
   updated_at: string;
   attachments: MaintenanceAttachment[];
+};
+
+export type ProposeVisitInput = {
+  window_start: string;
+  window_end: string;
+  vacant: boolean;
+  notify_email?: string | null;
+  notify_phone?: string | null;
+  locale?: "fr" | "en";
 };
 
 export type MaintenanceTicketCreateInput = {
@@ -671,6 +770,45 @@ export function listMaintenanceTickets(params?: {
 
 export function getMaintenanceTicket(ticketId: number) {
   return adminFetch<MaintenanceTicket>(`/maintenance/tickets/${ticketId}`);
+}
+
+export type UnitTenantContact = {
+  unit_id: number;
+  building_id: number;
+  building_name?: string | null;
+  unit_number?: string | null;
+  tenant_name?: string | null;
+  is_vacant: boolean;
+  phones: string[];
+  emails: string[];
+  synced_at?: string | null;
+  source?: string | null;
+};
+
+export type TenantDirectoryBuilding = Pick<BuildingAdmin, "id" | "name"> & {
+  is_house: boolean;
+};
+
+export type TenantDirectoryItem = UnitTenantContact & { id: number };
+
+export function getMaintenanceTicketTenantContact(ticketId: number) {
+  return adminFetch<UnitTenantContact>(
+    `/maintenance/tickets/${ticketId}/tenant-contact`
+  );
+}
+
+export function listTenantDirectoryBuildings() {
+  return adminFetch<TenantDirectoryBuilding[]>("/admin/tenants/buildings");
+}
+
+export function listTenantDirectoryItems(buildingId?: number | null, query = "") {
+  const params = new URLSearchParams();
+  if (buildingId !== undefined && buildingId !== null) {
+    params.set("building_id", String(buildingId));
+  }
+  const cleanedQuery = query.trim();
+  if (cleanedQuery) params.set("q", cleanedQuery);
+  return adminFetch<TenantDirectoryItem[]>(`/admin/tenants?${params.toString()}`);
 }
 
 export type MaintenanceTicketDraftInput = {
@@ -799,17 +937,67 @@ export function assignMaintenanceWorker(ticketId: number, workerId: number) {
   });
 }
 
-export function startMaintenanceJob(ticketId: number) {
-  return adminFetch<MaintenanceTicket>(`/maintenance/tickets/${ticketId}/start`, {
+export function proposeMaintenanceVisit(ticketId: number, body: ProposeVisitInput) {
+  return adminFetch<MaintenanceTicket>(`/maintenance/tickets/${ticketId}/propose-visit`, {
     method: "POST",
-    body: JSON.stringify({}),
+    body: JSON.stringify(body),
   });
 }
 
-export function completeMaintenanceJob(ticketId: number) {
+export type ClockPunchInput = {
+  latitude: number;
+  longitude: number;
+  accuracy_m?: number | null;
+  report?: string | null;
+  idempotency_key?: string | null;
+};
+
+/** Browser geolocation for Phase E punches (required by API). */
+export function getBrowserPunchGps(): Promise<ClockPunchInput> {
+  return new Promise((resolve, reject) => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      reject(new Error("Geolocation unavailable"));
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        resolve({
+          latitude: pos.coords.latitude,
+          longitude: pos.coords.longitude,
+          accuracy_m: pos.coords.accuracy ?? null,
+        });
+      },
+      (err) => reject(new Error(err.message || "Location required")),
+      { enableHighAccuracy: true, timeout: 15_000 }
+    );
+  });
+}
+
+export function startMaintenanceJob(ticketId: number, body: ClockPunchInput) {
+  return adminFetch<MaintenanceTicket>(`/maintenance/tickets/${ticketId}/start`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export function stopMaintenanceJob(ticketId: number, body: ClockPunchInput) {
+  return adminFetch<MaintenanceTicket>(`/maintenance/tickets/${ticketId}/stop`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export function resumeMaintenanceJob(ticketId: number, body: ClockPunchInput) {
+  return adminFetch<MaintenanceTicket>(`/maintenance/tickets/${ticketId}/resume`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export function completeMaintenanceJob(ticketId: number, body: ClockPunchInput) {
   return adminFetch<MaintenanceTicket>(`/maintenance/tickets/${ticketId}/complete`, {
     method: "POST",
-    body: JSON.stringify({}),
+    body: JSON.stringify(body),
   });
 }
 

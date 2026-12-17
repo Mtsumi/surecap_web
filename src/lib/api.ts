@@ -1,10 +1,16 @@
 import { ClientNetworkError, isClientNetworkError } from "./clientFetchError";
+import type { JanitorReviewChecklist } from "./janitorChecklist";
 import {
   isRetryableUploadError,
   sleep,
   uploadNetworkErrorMessage,
   uploadTimeoutErrorMessage,
 } from "./uploadErrors";
+
+export type {
+  JanitorReviewChecklist,
+  MemberChecklistFlags,
+} from "./janitorChecklist";
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -30,6 +36,14 @@ export type Unit = {
     amenities?: Record<string, UnitAmenityValue> | null;
 };
 
+export type ListingMedia = {
+  url: string;
+  kind: "image" | "video";
+  content_type?: string;
+  /** Card-sized JPEG when available (prefer over ``url`` for grids). */
+  thumb_url?: string | null;
+};
+
 export type Listing = {
   id: number;
   unit_number: string;
@@ -38,8 +52,10 @@ export type Listing = {
   available_date: string | null;
   earliest_move_in_date: string;
   amenities?: Record<string, UnitAmenityValue> | null;
-  /** Real unit photos when present; otherwise the UI uses placeholders. */
+  /** Image URLs only (covers). Prefer ``media`` for the full gallery. */
   photos?: string[] | null;
+  /** Images + video from Reviewed ads / admin uploads. */
+  media?: ListingMedia[] | null;
   building: Building;
 };
 
@@ -192,16 +208,20 @@ export class ApiError extends Error {
   readonly validationErrors: ApiValidationErrorItem[];
   /** HTTP status code, 0 when unknown. */
   readonly status: number;
+  /** Envelope ``data`` when the API returns structured error details. */
+  readonly data: unknown;
 
   constructor(
     message: string,
     validationErrors: ApiValidationErrorItem[] = [],
-    status = 0
+    status = 0,
+    data: unknown = undefined
   ) {
     super(message);
     this.name = "ApiError";
     this.validationErrors = validationErrors;
     this.status = status;
+    this.data = data;
   }
 }
 
@@ -263,17 +283,27 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   }
 
   let body: ApiEnvelope<T> | null = null;
+  let rawBody: unknown = null;
   try {
-    body = (await res.json()) as ApiEnvelope<T>;
+    rawBody = await res.json();
+    body = rawBody as ApiEnvelope<T>;
   } catch {
     body = null;
   }
 
   if (!res.ok || body?.status === "error") {
+    const fastapiDetail =
+      rawBody &&
+      typeof rawBody === "object" &&
+      "detail" in rawBody &&
+      typeof (rawBody as { detail: unknown }).detail === "string"
+        ? (rawBody as { detail: string }).detail
+        : "";
     throw new ApiError(
-      body?.message || res.statusText,
+      body?.message || fastapiDetail || res.statusText,
       extractValidationErrors(body?.data),
-      res.status
+      res.status,
+      body?.data
     );
   }
 
@@ -490,6 +520,7 @@ export type InviteContext = {
   building_address: string;
   move_in_date: string | null;
   has_guarantor: boolean;
+  identity_visited_or_met?: boolean | null;
 };
 
 export type InviteeSubmitPayload = {
@@ -542,6 +573,19 @@ export type InviteeSubmitResult = {
 
 export function fetchInvite(token: string): Promise<InviteContext> {
   return apiFetch<InviteContext>(`/applications/invites/${encodeURIComponent(token)}`);
+}
+
+export function saveInviteIdentityVisit(
+  token: string,
+  visitedOrMet: boolean
+): Promise<InviteContext> {
+  return apiFetch<InviteContext>(
+    `/applications/invites/${encodeURIComponent(token)}/identity-visit`,
+    {
+      method: "POST",
+      body: JSON.stringify({ visited_or_met: visitedOrMet }),
+    }
+  );
 }
 
 export type AddGuarantorContext = {
@@ -751,9 +795,18 @@ export type ApplicationIdentityGate = {
   }>;
 };
 
+export type JanitorReviewDocument = {
+  id: number;
+  document_type: string;
+  original_filename: string;
+  content_type: string;
+  byte_size: number;
+};
+
 export type JanitorReviewMember = {
   id: number;
   role: string;
+  member_status?: string | null;
   name: string;
   landlord_name?: string | null;
   landlord_phone?: string | null;
@@ -766,13 +819,14 @@ export type JanitorReviewMember = {
   facebook_url?: string | null;
   linkedin_url?: string | null;
   credit_consent_document_id?: number | null;
+  credit_consent_signed?: boolean;
+  /** True when an unused credit-consent sign token is still live for this member. */
+  credit_consent_signature_pending?: boolean;
+  email?: string | null;
+  phone?: string | null;
+  documents?: JanitorReviewDocument[];
+  can_upload_documents?: boolean;
   identity?: MemberIdentityStatus | null;
-};
-
-export type JanitorReviewChecklist = {
-  called_employer: boolean;
-  called_landlord: boolean;
-  checked_social: boolean;
 };
 
 export type JanitorReview = {
@@ -792,6 +846,7 @@ export type JanitorReview = {
   has_guarantor?: boolean;
   guarantor_offer_sent_at?: string | null;
   token_expired: boolean;
+  docs_editable?: boolean;
   identity?: ApplicationIdentityGate | null;
 };
 
@@ -925,6 +980,72 @@ export function confirmReviewMemberIdentity(
           : {}),
         ...(options?.selfieMatches ? { selfie_matches: true } : {}),
       }),
+    }
+  );
+}
+
+export type JanitorReviewUploadResult = {
+  review: JanitorReview;
+  quality: UploadQuality;
+};
+
+export async function uploadJanitorReviewDocument(
+  token: string,
+  memberId: number,
+  documentType: string,
+  file: File
+): Promise<JanitorReviewUploadResult> {
+  const form = new FormData();
+  form.append("document_type", documentType);
+  form.append("file", file, file.name || "upload");
+  return apiFetchForm<JanitorReviewUploadResult>(
+    `/admin/janitor-review/${encodeURIComponent(token)}/members/${memberId}/uploads`,
+    form
+  );
+}
+
+export function requestJanitorCreditSignature(
+  token: string,
+  memberId: number,
+  locale?: "fr" | "en"
+): Promise<JanitorReview> {
+  const params = new URLSearchParams();
+  if (locale) params.set("locale", locale);
+  const q = params.toString();
+  return apiFetch<JanitorReview>(
+    `/admin/janitor-review/${encodeURIComponent(token)}/members/${memberId}/request-credit-signature${
+      q ? `?${q}` : ""
+    }`,
+    { method: "POST" }
+  );
+}
+
+export type CreditConsentSignContext = {
+  member_name: string;
+  building_name: string;
+  unit_number: string;
+  signed: boolean;
+  application_closed: boolean;
+  can_sign: boolean;
+};
+
+export function fetchCreditConsentSignContext(
+  token: string
+): Promise<CreditConsentSignContext> {
+  return apiFetch<CreditConsentSignContext>(
+    `/applications/credit-consent-sign/${encodeURIComponent(token)}`
+  );
+}
+
+export function signCreditConsentViaToken(
+  token: string,
+  signaturePngBase64: string
+): Promise<CreditConsentSignContext> {
+  return apiFetch<CreditConsentSignContext>(
+    `/applications/credit-consent-sign/${encodeURIComponent(token)}`,
+    {
+      method: "POST",
+      body: JSON.stringify({ signature_png_base64: signaturePngBase64 }),
     }
   );
 }

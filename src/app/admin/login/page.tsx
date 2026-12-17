@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
-import { adminLogin } from "@/lib/adminApi";
+import { adminLogin, adminMe } from "@/lib/adminApi";
 import { setAdminToken } from "@/lib/adminAuth";
 import { safeAdminLoginNext } from "@/lib/adminLoginRedirect";
 import { adminUi } from "@/lib/adminUi";
 import { formatAdminFetchError } from "@/lib/adminFetchError";
+import { adminHomePath } from "@/lib/maintenanceAdmin";
 import { clearCachedAdminUser } from "../AdminShell";
 import { useAdminLocaleContext } from "../AdminLocaleContext";
 import LocaleToggle from "@/components/LocaleToggle";
@@ -17,6 +18,7 @@ export default function AdminLoginPage() {
   const { t, locale, setLocale } = useAdminLocaleContext();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -25,17 +27,20 @@ export default function AdminLoginPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await adminLogin(email.trim(), password);
+      const res = await adminLogin(email.trim(), password, rememberMe);
       clearCachedAdminUser();
-      setAdminToken(res.access_token);
+      setAdminToken(res.access_token, rememberMe);
       if (res.must_change_password) {
         router.replace("/admin/account?required=1");
       } else {
         const next =
           typeof window !== "undefined"
-            ? safeAdminLoginNext(new URLSearchParams(window.location.search).get("next"))
+            ? safeAdminLoginNext(
+                new URLSearchParams(window.location.search).get("next")
+              )
             : null;
-        router.replace(next ?? "/admin/applications");
+        const me = await adminMe();
+        router.replace(next ?? adminHomePath(me));
       }
     } catch (err) {
       setError(formatAdminFetchError(err, locale, t("loginError")));
@@ -80,6 +85,15 @@ export default function AdminLoginPage() {
               onChange={(e) => setPassword(e.target.value)}
               className={adminUi.input}
             />
+          </label>
+          <label className="flex items-center gap-2 text-sm text-[var(--ml-steel)]">
+            <input
+              type="checkbox"
+              checked={rememberMe}
+              onChange={(e) => setRememberMe(e.target.checked)}
+              className="h-4 w-4"
+            />
+            <span>{t("loginRememberMe")}</span>
           </label>
           <button
             type="submit"

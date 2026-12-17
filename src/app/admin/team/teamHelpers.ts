@@ -1,0 +1,198 @@
+import type { AdminUser } from "@/lib/adminApi";
+import type { AdminMessageKey } from "@/lib/adminI18n";
+import { maintenanceRoleLabel } from "@/lib/maintenanceAdmin";
+import type { Locale } from "@/lib/i18n";
+
+export type TeamRoleFilter =
+  | "all"
+  | "super"
+  | "property"
+  | "maintenance"
+  | "workers";
+
+/** Access choice encoded for create/edit forms (maps to is_super_admin + maintenance_role). */
+export type TeamAccessValue =
+  | "super_admin"
+  | "assistant_property_manager"
+  | "property_administrator"
+  | "maintenance_manager"
+  | "worker"
+  | "staff"
+  | "apps_only";
+
+export type TeamAccessOption = {
+  value: TeamAccessValue;
+  /** When set, use i18n title; otherwise use maintenanceRoleLabel(value). */
+  titleKey?: AdminMessageKey;
+  descKey: AdminMessageKey;
+};
+
+export const TEAM_ACCESS_OPTIONS: TeamAccessOption[] = [
+  {
+    value: "super_admin",
+    titleKey: "teamSuperAdmin",
+    descKey: "teamRoleDescSuper",
+  },
+  {
+    value: "assistant_property_manager",
+    descKey: "teamRoleDescApm",
+  },
+  {
+    value: "property_administrator",
+    descKey: "teamRoleDescPa",
+  },
+  {
+    value: "maintenance_manager",
+    descKey: "teamRoleDescMm",
+  },
+  {
+    value: "worker",
+    descKey: "teamRoleDescWorker",
+  },
+  {
+    value: "staff",
+    titleKey: "teamRoleLabelStaff",
+    descKey: "teamRoleDescStaff",
+  },
+  {
+    value: "apps_only",
+    titleKey: "teamRoleLabelAppsOnly",
+    descKey: "teamRoleDescAppsOnly",
+  },
+];
+
+export function teamAccessTitle(
+  option: TeamAccessOption,
+  locale: Locale,
+  t: (key: AdminMessageKey) => string
+): string {
+  if (option.titleKey) return t(option.titleKey);
+  return maintenanceRoleLabel(option.value, locale);
+}
+/** Readable temporary password: length 12, mixed classes, no ambiguous chars. */
+export function generateTempPassword(): string {
+  const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  const lower = "abcdefghijkmnopqrstuvwxyz";
+  const digits = "23456789";
+  const symbols = "!@#$%";
+  const all = upper + lower + digits + symbols;
+  const pick = (s: string) => s[Math.floor(Math.random() * s.length)]!;
+  const chars = [pick(upper), pick(lower), pick(digits), pick(symbols)];
+  for (let i = chars.length; i < 12; i++) {
+    chars.push(pick(all));
+  }
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [chars[i], chars[j]] = [chars[j]!, chars[i]!];
+  }
+  return chars.join("");
+}
+
+export function accessFromUser(user: AdminUser): TeamAccessValue {
+  if (user.is_super_admin) return "super_admin";
+  const role = user.maintenance_role;
+  if (role === "assistant_property_manager") return "assistant_property_manager";
+  if (role === "property_administrator" || role === "janitor") {
+    return "property_administrator";
+  }
+  if (role === "maintenance_manager") return "maintenance_manager";
+  if (role === "worker") return "worker";
+  if (role === "staff") return "staff";
+  return "apps_only";
+}
+
+export function accessToApiFields(access: TeamAccessValue): {
+  is_super_admin: boolean;
+  maintenance_role: string | null;
+} {
+  switch (access) {
+    case "super_admin":
+      return { is_super_admin: true, maintenance_role: null };
+    case "apps_only":
+      return { is_super_admin: false, maintenance_role: null };
+    default:
+      return { is_super_admin: false, maintenance_role: access };
+  }
+}
+
+export function accessNeedsBuildings(access: TeamAccessValue): boolean {
+  return access === "property_administrator";
+}
+
+export function matchesTeamFilter(
+  user: AdminUser,
+  filter: TeamRoleFilter
+): boolean {
+  if (filter === "all") return true;
+  if (filter === "super") return user.is_super_admin;
+  const role = user.maintenance_role;
+  if (filter === "property") {
+    return (
+      !user.is_super_admin &&
+      (role === "property_administrator" ||
+        role === "janitor" ||
+        role === "assistant_property_manager")
+    );
+  }
+  if (filter === "maintenance") {
+    return (
+      !user.is_super_admin &&
+      (role === "maintenance_manager" || role === "staff")
+    );
+  }
+  if (filter === "workers") {
+    return !user.is_super_admin && role === "worker";
+  }
+  return true;
+}
+
+export function matchesTeamSearch(user: AdminUser, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  const name = (user.display_name ?? "").toLowerCase();
+  const email = user.email.toLowerCase();
+  return name.includes(q) || email.includes(q);
+}
+
+export function teamMemberDisplayName(user: AdminUser): string {
+  const name = user.display_name?.trim();
+  return name || user.email;
+}
+
+export function teamRoleBadgeLabel(
+  user: AdminUser,
+  locale: Locale,
+  t: (key: AdminMessageKey) => string
+): string {
+  if (user.is_super_admin) return t("teamSuperAdmin");
+  if (user.maintenance_role) {
+    return maintenanceRoleLabel(user.maintenance_role, locale);
+  }
+  return t("teamRoleLabelAppsOnly");
+}
+
+export function teamRoleBadgeClass(user: AdminUser): string {
+  if (!user.active) {
+    return "bg-[var(--ml-paper)] text-[var(--ml-steel)]";
+  }
+  if (user.is_super_admin) {
+    return "bg-[#243444] text-white";
+  }
+  const role = user.maintenance_role;
+  if (role === "property_administrator" || role === "janitor") {
+    return "bg-[#e8f0f8] text-[#1e4a6e]";
+  }
+  if (role === "assistant_property_manager") {
+    return "bg-[#e4f3eb] text-[var(--ml-pine)]";
+  }
+  if (role === "maintenance_manager") {
+    return "bg-[#fbf3e3] text-[var(--ml-amber)]";
+  }
+  if (role === "worker") {
+    return "bg-[#f3eef8] text-[#5b3d7a]";
+  }
+  if (role === "staff") {
+    return "bg-[var(--ml-paper)] text-[var(--ml-steel)]";
+  }
+  return "bg-[#eef2f6] text-[var(--ml-ink)]";
+}

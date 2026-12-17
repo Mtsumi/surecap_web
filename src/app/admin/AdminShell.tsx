@@ -6,7 +6,14 @@ import { useEffect, useState } from "react";
 import { AdminUser, adminMe } from "@/lib/adminApi";
 import { clearAdminToken, isAdminLoggedIn } from "@/lib/adminAuth";
 import { adminLoginHref } from "@/lib/adminLoginRedirect";
-import { canAccessMaintenance, isMaintenanceOnlyUser, maintenanceRoleLabel } from "@/lib/maintenanceAdmin";
+import {
+  canAccessApplications,
+  canAccessMaintenance,
+  canAccessTenantDirectory,
+  isApplicationsPlusMaintenanceNav,
+  isMaintenanceOnlyUser,
+  maintenanceRoleLabel,
+} from "@/lib/maintenanceAdmin";
 import { useAdminLocaleContext } from "./AdminLocaleContext";
 import LocaleToggle from "@/components/LocaleToggle";
 import NotificationBell from "./NotificationBell";
@@ -119,14 +126,29 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   }, [user, pathname, router]);
 
   useEffect(() => {
-    if (!user || !isMaintenanceOnlyUser(user)) return;
-    const allowed =
-      pathname.startsWith("/admin/maintenance") ||
-      pathname.startsWith("/admin/notifications") ||
-      pathname.startsWith("/admin/account") ||
-      pathname.startsWith("/admin/login");
-    if (!allowed) {
-      router.replace("/admin/maintenance");
+    if (!user) return;
+    if (isMaintenanceOnlyUser(user)) {
+      const allowed =
+        pathname.startsWith("/admin/maintenance") ||
+        (pathname.startsWith("/admin/tenants") && canAccessTenantDirectory(user)) ||
+        pathname.startsWith("/admin/notifications") ||
+        pathname.startsWith("/admin/account") ||
+        pathname.startsWith("/admin/login");
+      if (!allowed) {
+        router.replace("/admin/maintenance");
+      }
+      return;
+    }
+    if (isApplicationsPlusMaintenanceNav(user)) {
+      const allowed =
+        pathname.startsWith("/admin/applications") ||
+        pathname.startsWith("/admin/maintenance") ||
+        pathname.startsWith("/admin/notifications") ||
+        pathname.startsWith("/admin/account") ||
+        pathname.startsWith("/admin/login");
+      if (!allowed) {
+        router.replace("/admin/applications");
+      }
     }
   }, [user, pathname, router]);
 
@@ -159,6 +181,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   const passwordChangeRequired = user?.must_change_password ?? false;
 
   const maintenanceOnly = isMaintenanceOnlyUser(user);
+  const appsPlusMaintenance = isApplicationsPlusMaintenanceNav(user);
 
   const fullNav: {
     href: string;
@@ -167,23 +190,44 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   }[] = maintenanceOnly
     ? [
         { href: "/admin/maintenance", label: t("navMaintenance") },
+        ...(canAccessTenantDirectory(user)
+          ? [{ href: "/admin/tenants", label: t("navTenants") }]
+          : []),
         { href: "/admin/account", label: t("navAccount") },
       ]
-    : [
-    { href: "/admin/applications", label: t("navApplications") },
-    { href: "/admin/buildings", label: t("navBuildings") },
-    { href: "/admin/listings", label: t("navListingQr") },
-    ...(canAccessMaintenance(user)
-      ? [{ href: "/admin/maintenance", label: t("navMaintenance") }]
-      : []),
-    ...(user?.is_super_admin
+    : appsPlusMaintenance
       ? [
-          { href: "/admin/team", label: t("navTeam") },
-          { href: "/admin/insights", label: t("navRentalInsights") },
+          ...(canAccessApplications(user)
+            ? [{ href: "/admin/applications", label: t("navApplications") }]
+            : []),
+          ...(canAccessMaintenance(user)
+            ? [{ href: "/admin/maintenance", label: t("navMaintenance") }]
+            : []),
+          ...(canAccessTenantDirectory(user)
+            ? [{ href: "/admin/tenants", label: t("navTenants") }]
+            : []),
+          { href: "/admin/account", label: t("navAccount") },
         ]
-      : []),
-    { href: "/admin/account", label: t("navAccount") },
-  ];
+      : [
+          ...(canAccessApplications(user)
+            ? [{ href: "/admin/applications", label: t("navApplications") }]
+            : []),
+          { href: "/admin/buildings", label: t("navBuildings") },
+          { href: "/admin/listings", label: t("navListingQr") },
+          ...(canAccessMaintenance(user)
+            ? [{ href: "/admin/maintenance", label: t("navMaintenance") }]
+            : []),
+          ...(canAccessTenantDirectory(user)
+            ? [{ href: "/admin/tenants", label: t("navTenants") }]
+            : []),
+          ...(user?.is_super_admin
+            ? [
+                { href: "/admin/team", label: t("navTeam") },
+                { href: "/admin/insights", label: t("navRentalInsights") },
+              ]
+            : []),
+          { href: "/admin/account", label: t("navAccount") },
+        ];
 
   const nav = passwordChangeRequired
     ? [{ href: "/admin/account", label: t("navAccount") }]
@@ -295,12 +339,12 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         </div>
       )}
 
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className="flex shrink-0 items-center gap-3 border-b border-[var(--ml-line)] bg-[var(--ml-card)] px-4 py-3 print:hidden">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden">
+        <header className="relative z-30 flex shrink-0 items-center gap-1.5 border-b border-[var(--ml-line)] bg-[var(--ml-card)] px-3 py-2.5 sm:gap-3 sm:px-4 sm:py-3 print:hidden">
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
-            className="rounded-md border border-[var(--ml-line)] px-2.5 py-1.5 text-sm text-[var(--ml-ink)] md:hidden"
+            className="shrink-0 rounded-md border border-[var(--ml-line)] px-2.5 py-1.5 text-sm text-[var(--ml-ink)] md:hidden"
             aria-label="Open menu"
           >
             Menu
@@ -309,23 +353,27 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
             <p className="truncate font-[family-name:var(--font-admin-display)] text-sm font-extrabold tracking-wide">
               {t("brand")}
             </p>
-            <p className="truncate text-[10px] uppercase tracking-[0.12em] text-[var(--ml-steel)]">
-              {t("slogan")}
-            </p>
           </div>
           <div className="hidden min-w-0 flex-1 md:block" />
-          <NotificationBell />
-          <LocaleToggle locale={locale} onChange={setLocale} />
-          <button
-            type="button"
-            onClick={logout}
-            className="shrink-0 rounded-md border border-[var(--ml-line)] px-2.5 py-1.5 text-xs text-[var(--ml-ink)]"
-          >
-            {t("logout")}
-          </button>
+          <div className="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2">
+            <NotificationBell />
+            <span className="md:hidden">
+              <LocaleToggle locale={locale} onChange={setLocale} compact />
+            </span>
+            <span className="hidden md:inline-flex">
+              <LocaleToggle locale={locale} onChange={setLocale} />
+            </span>
+            <button
+              type="button"
+              onClick={logout}
+              className="shrink-0 rounded-md border border-[var(--ml-line)] px-2 py-1.5 text-xs text-[var(--ml-ink)] sm:px-2.5"
+            >
+              {t("logout")}
+            </button>
+          </div>
         </header>
 
-        <main className="mx-auto w-full max-w-5xl min-h-0 flex-1 overflow-y-auto px-5 py-8 print:overflow-visible">
+        <main className="mx-auto w-full max-w-5xl min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 py-6 sm:px-5 sm:py-8 print:overflow-visible">
           {children}
         </main>
       </div>

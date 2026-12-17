@@ -1,0 +1,36 @@
+# Default owner for every path. Branch protection on `main` should require
+# review from CODEOWNERS when this file is in force.
+* @Mtsumi
+
+# --- Maintenance (do not merge without @Mtsumi) ---
+/src/app/admin/maintenance/ @Mtsumi
+/src/app/maintenance/ @Mtsumi
+/src/app/admin/notifications/ @Mtsumi
+/src/app/admin/NotificationBell.tsx @Mtsumi
+**/Maintenance*.tsx @Mtsumi
+**/pickMaintenancePhotos.ts @Mtsumi
+/src/lib/maintenanceAdmin.ts @Mtsumi
+/src/lib/maintenanceAdmin.test.ts @Mtsumi
+/src/lib/maintenanceFiles.ts @Mtsumi
+/src/lib/maintenanceTicketSections.ts @Mtsumi
+/src/lib/maintenanceTicketSections.test.ts @Mtsumi
+/src/lib/notificationHref.ts @Mtsumi
+
+# --- Rental Insights ---
+/src/app/admin/insights/ @Mtsumi
+/src/app/api/insights/ @Mtsumi
+/src/lib/requireSuperAdmin.ts @Mtsumi
+/src/lib/compPhotoHosts.ts @Mtsumi
+
+# --- Auth / infra / guardrails ---
+/src/lib/adminAuth.ts @Mtsumi
+/src/lib/adminAuth.test.ts @Mtsumi
+/next.config.mjs @Mtsumi
+/next.config.js @Mtsumi
+/next.config.ts @Mtsumi
+/vercel.json @Mtsumi
+/package.json @Mtsumi
+/package-lock.json @Mtsumi
+/CLAUDE.md @Mtsumi
+/.claude/ @Mtsumi
+/.github/ @Mtsumi

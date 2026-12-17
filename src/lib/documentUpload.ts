@@ -48,6 +48,34 @@ export function idUploadComplete(
   return idSlotsForKind(kind).every((slot) => uploaded.has(slot));
 }
 
+/** Prefer a complete ID kind; otherwise the kind with the most matching slots. */
+export function inferIdKindFromDocumentTypes(
+  documentTypes: Iterable<string>,
+  fallback: IdDocumentKind = "passport"
+): IdDocumentKind {
+  const uploaded = new Set(
+    Array.from(documentTypes).filter((type) => ID_TYPES.has(type))
+  );
+  if (uploaded.size === 0) return fallback;
+
+  const kinds = Object.keys(ID_DOCUMENT_SLOTS) as IdDocumentKind[];
+  const complete = kinds.filter((kind) => idUploadComplete(kind, uploaded));
+  if (complete.includes("driver_licence")) return "driver_licence";
+  if (complete.length === 1) return complete[0];
+  if (complete.length > 1) return complete[0];
+
+  let best: IdDocumentKind = fallback;
+  let bestScore = 0;
+  for (const kind of kinds) {
+    const score = idSlotsForKind(kind).filter((slot) => uploaded.has(slot)).length;
+    if (score > bestScore) {
+      bestScore = score;
+      best = kind;
+    }
+  }
+  return bestScore > 0 ? best : fallback;
+}
+
 export function staleIdDocumentTypes(
   kind: IdDocumentKind,
   documentTypes: Iterable<string>

@@ -5,6 +5,8 @@ import {
   formatIdPhotoQuality,
   formatSoquijFailure,
   formatSoquijScreeningPreview,
+  soquijManualSearchQuery,
+  soquijOffersManualSearch,
   formatTalFailure,
   formatTalScreeningPreview,
   incomeExtractFlagLabel,
@@ -58,6 +60,7 @@ const PAYSLIP_WARN_FLAGS = new Set([
   "name_partial_missing",
   "employer_mismatch_form",
   "net_vs_declared_income",
+  "net_vision_disagrees",
   "pay_math_inconsistent",
   "payslip_net_inconsistent_across_slips",
   "employer_mismatch_across_slips",
@@ -83,6 +86,38 @@ function pendingSummary(status: string, locale: Locale): string {
     return locale === "fr" ? "En file" : "Queued";
   }
   return locale === "fr" ? "En cours" : "Running";
+}
+
+/** Elapsed since ISO timestamp; null if unusable. */
+function elapsedLabel(iso: string | null | undefined, locale: Locale): string | null {
+  if (!iso) return null;
+  const ms = Date.now() - Date.parse(iso);
+  if (!Number.isFinite(ms) || ms < 0) return null;
+  const sec = Math.floor(ms / 1000);
+  if (sec < 60) return `${sec}s`;
+  const min = Math.floor(sec / 60);
+  return locale === "fr" ? `${min} min` : `${min} min`;
+}
+
+/** Admin in-flight SOQUIJ copy: ETA band + optional elapsed (not failure coaching). */
+export function soquijInFlightSummary(
+  status: string,
+  locale: Locale,
+  sinceIso?: string | null
+): string {
+  const elapsed = elapsedLabel(sinceIso, locale);
+  if (status === "pending") {
+    const base =
+      locale === "fr"
+        ? "En file · démarre en général sous 1 min"
+        : "Queued · usually starts within ~1 min";
+    return elapsed ? `${base} · ${elapsed}` : base;
+  }
+  const base =
+    locale === "fr"
+      ? "Recherche · 1–3 min en général"
+      : "Searching · usually 1–3 min";
+  return elapsed ? `${base} · ${elapsed}` : base;
 }
 
 export function idScreeningGlance(
@@ -414,7 +449,9 @@ export function talScreeningGlance(
 export function soquijScreeningGlance(
   payload: SoquijScreeningPayload | null,
   status: string,
-  locale: Locale
+  locale: Locale,
+  /** Job created_at (queued) or updated_at when running — for elapsed only. */
+  sinceIso?: string | null
 ): ScreeningGlanceRow {
   const checkLabel = "SOQUIJ";
   const fromJob = jobTone(status);
@@ -423,7 +460,7 @@ export function soquijScreeningGlance(
       key: "soquij",
       tone: "pending",
       checkLabel,
-      summary: pendingSummary(status, locale),
+      summary: soquijInFlightSummary(status, locale, sinceIso),
       issues: [],
     };
   }
@@ -437,12 +474,25 @@ export function soquijScreeningGlance(
         : locale === "fr"
           ? "Échec"
           : "Failed";
+    const issues: string[] = failure?.detail ? [failure.detail] : [];
+    const query = soquijManualSearchQuery(payload);
+    if (
+      query &&
+      soquijOffersManualSearch(payload) &&
+      !issues.some((line) => line.includes(query))
+    ) {
+      issues.push(
+        locale === "fr"
+          ? `Manuel: « ${query} » sur citoyens.soquij.qc.ca`
+          : `Manual: “${query}” on citoyens.soquij.qc.ca`
+      );
+    }
     return {
       key: "soquij",
       tone: fromJob === "bad" ? "bad" : "neutral",
       checkLabel,
       summary: failure?.title || fallback,
-      issues: failure?.detail ? [failure.detail] : [],
+      issues,
     };
   }
   if (!payload) {
@@ -470,11 +520,13 @@ export function soquijScreeningGlance(
         : `${strong} strong match(es)`
     );
   }
+  const preview = formatSoquijScreeningPreview(payload, locale);
   return {
     key: "soquij",
     tone: respondents > 0 ? "bad" : strong > 0 ? "warn" : "ok",
     checkLabel,
-    summary: formatSoquijScreeningPreview(payload, locale),
+    summary:
+      locale === "fr" ? `Prêt · ${preview}` : `Ready · ${preview}`,
     issues,
   };
 }

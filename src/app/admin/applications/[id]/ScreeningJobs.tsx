@@ -15,6 +15,10 @@ import {
   parseIncomeDocumentExtractMessage,
   parseSoquijScreeningMessage,
   parseTalScreeningMessage,
+  SOQUIJ_SEARCH_URL,
+  soquijManualSearchQuery,
+  soquijManualSearchTip,
+  soquijOffersManualSearch,
   precisionLabel,
   pluralCount,
   sourceLabel,
@@ -37,12 +41,16 @@ import {
   type ScreeningGlanceRow,
 } from "@/lib/screeningGlance";
 import type { ApplicationJob, ApplicationMember } from "@/lib/adminApi";
-import { startCorpiqScreening } from "@/lib/adminApi";
+import {
+  startCorpiqScreening,
+  startSoquijScreening,
+} from "@/lib/adminApi";
 import {
   fetchMemberDocumentBlob,
   triggerBlobDownload,
 } from "@/lib/adminDocuments";
 import { resolveCorpiqReportDocument } from "@/lib/corpiqAdmin";
+import { resolveTalDossierDocument } from "@/lib/talAdmin";
 import {
   corpiqPortalPreflightIssues,
   corpiqPreflightLabel,
@@ -51,7 +59,7 @@ import { adminUi } from "@/lib/adminUi";
 import { formatAdminFetchError } from "@/lib/adminFetchError";
 import type { Locale } from "@/lib/i18n";
 import { useAdminLocaleContext } from "../../AdminLocaleContext";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 function jobStatusClass(status: string): string {
   switch (status) {
@@ -73,7 +81,7 @@ function copy(locale: Locale) {
     return {
       noJobs: "No jobs for this application.",
       applicant: "Applicant",
-      openTal: "Open on TAL ↗",
+      viewTalDossier: "View dossier",
       tenantMatches: "Tenant matches",
       landlordMentions: "Landlord mentions",
       otherDossiers: (n: number) =>
@@ -105,6 +113,7 @@ function copy(locale: Locale) {
       incomePayDate: "Pay date",
       incomeNotPayslip: "Not recognized as a pay stub",
       soquijOpen: "Open ↗",
+      soquijManualOpen: "Search on SOQUIJ ↗",
       soquijSearchFailed: "Search failed",
       soquijNoDecisions: "No published written decisions found",
       soquijFound: (n: number) => `${n} published decision(s) found: review recommended`,
@@ -116,6 +125,9 @@ function copy(locale: Locale) {
       soquijOther: "Other SOQUIJ results",
       soquijStrong: "High confidence",
       soquijSurname: "Surname match",
+      soquijRerun: "Re-run SOQUIJ",
+      soquijRetryLater: "Retry later",
+      soquijRerunConfirm: "Re-run SOQUIJ for this applicant?",
       review: "Review",
       glanceCheck: "Check",
       glanceResult: "Result",
@@ -124,7 +136,7 @@ function copy(locale: Locale) {
   return {
     noJobs: "Aucune tâche pour cette demande.",
     applicant: "Demandeur",
-    openTal: "Ouvrir sur le TAL ↗",
+    viewTalDossier: "Voir le dossier",
     tenantMatches: "Correspondances locataire",
     landlordMentions: "Mentions locateur",
     otherDossiers: (n: number) =>
@@ -157,6 +169,7 @@ function copy(locale: Locale) {
     incomePayDate: "Date de paie",
     incomeNotPayslip: "Non reconnu comme talon de paie",
     soquijOpen: "Ouvrir ↗",
+    soquijManualOpen: "Chercher sur SOQUIJ ↗",
     soquijSearchFailed: "Échec de la recherche",
     soquijNoDecisions: "Aucune décision écrite publiée trouvée",
     soquijFound: (n: number) => `${n} décision(s) publiée(s) trouvée(s): révision recommandée`,
@@ -168,6 +181,9 @@ function copy(locale: Locale) {
     soquijOther: "Autres résultats SOQUIJ",
       soquijStrong: "Haute confiance",
       soquijSurname: "Nom de famille",
+      soquijRerun: "Relancer SOQUIJ",
+      soquijRetryLater: "Réessayer plus tard",
+      soquijRerunConfirm: "Relancer SOQUIJ pour ce demandeur ?",
       review: "Voir",
       glanceCheck: "Contrôle",
       glanceResult: "Résultat",
@@ -307,7 +323,10 @@ function DocumentsGlanceTable({
       ...soquijScreeningGlance(
         parseSoquijScreeningMessage(soquijJob.message),
         soquijJob.status,
-        locale
+        locale,
+        soquijJob.status === "running"
+          ? soquijJob.updated_at
+          : soquijJob.created_at
       ),
     });
   }
@@ -318,12 +337,18 @@ function DossierRow({
   dossier,
   kind,
   locale,
+  memberDocs,
+  applicationId,
 }: {
   dossier: TalDossier;
   kind: "tenant" | "landlord" | "other";
   locale: Locale;
+  memberDocs?: { id: number; document_type?: string | null }[] | null;
+  applicationId?: number;
 }) {
   const c = copy(locale);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
   const mark = kind === "tenant" ? "✓" : kind === "landlord" ? "◈" : "·";
   const emphasis =
     kind === "tenant"
@@ -339,6 +364,33 @@ function DossierRow({
         : tenantFromDossier(dossier);
   const roleHint =
     kind === "tenant" ? c.roleTenant : kind === "landlord" ? c.roleLandlord : null;
+  const docRef = resolveTalDossierDocument(dossier, memberDocs);
+
+  const openDossier = async () => {
+    if (!docRef || applicationId == null) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      const blob = await fetchMemberDocumentBlob(
+        applicationId,
+        docRef.id,
+        "inline",
+        docRef.contentType
+      );
+      const url = URL.createObjectURL(blob);
+      window.open(url, "_blank", "noopener,noreferrer");
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (e) {
+      setErr(
+        locale === "fr"
+          ? "Impossible d'ouvrir le dossier TAL."
+          : "Could not open TAL dossier."
+      );
+      console.error(e);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--ml-line)] bg-[var(--ml-card)] px-3 py-2 text-sm">
@@ -361,22 +413,33 @@ function DossierRow({
             {c.detailError}: {dossier.detail_error}
           </span>
         ) : null}
+        {err ? <span className="text-xs text-red-700">{err}</span> : null}
       </div>
-      {dossier.detail_url ? (
-        <a
-          href={dossier.detail_url}
-          target="_blank"
-          rel="noreferrer"
-          className={adminUi.talLink}
+      {docRef ? (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void openDossier()}
+          className={`${adminUi.talLink} disabled:opacity-50`}
         >
-          {c.openTal}
-        </a>
+          {c.viewTalDossier}
+        </button>
       ) : null}
     </li>
   );
 }
 
-function SearchBlock({ search, locale }: { search: TalSearch; locale: Locale }) {
+function SearchBlock({
+  search,
+  locale,
+  memberDocs,
+  applicationId,
+}: {
+  search: TalSearch;
+  locale: Locale;
+  memberDocs?: { id: number; document_type?: string | null }[] | null;
+  applicationId?: number;
+}) {
   const c = copy(locale);
   const dossiers = search.dossiers || [];
   const tenants = dossiers.filter((d) => d.name_match === true);
@@ -444,6 +507,8 @@ function SearchBlock({ search, locale }: { search: TalSearch; locale: Locale }) 
                     dossier={d}
                     kind="tenant"
                     locale={locale}
+                    memberDocs={memberDocs}
+                    applicationId={applicationId}
                   />
                 ))}
               </ul>
@@ -459,6 +524,8 @@ function SearchBlock({ search, locale }: { search: TalSearch; locale: Locale }) 
                     dossier={d}
                     kind="landlord"
                     locale={locale}
+                    memberDocs={memberDocs}
+                    applicationId={applicationId}
                   />
                 ))}
               </ul>
@@ -476,6 +543,8 @@ function SearchBlock({ search, locale }: { search: TalSearch; locale: Locale }) 
                     dossier={d}
                     kind="other"
                     locale={locale}
+                    memberDocs={memberDocs}
+                    applicationId={applicationId}
                   />
                 ))}
               </ul>
@@ -633,6 +702,10 @@ function SoquijJobCard({ job, locale }: { job: ApplicationJob; locale: Locale })
     job.status === "skipped" || payload.status === "skipped";
   if (isFailed || isSkipped) {
     const failure = formatSoquijFailure(payload, locale);
+    const manualQuery = soquijManualSearchQuery(payload);
+    const showManual =
+      payload.error_code !== "no_family_name" &&
+      (soquijOffersManualSearch(payload) || isFailed || isSkipped);
     const boxClass = isFailed
       ? `${adminUi.alertWarn} space-y-1`
       : "space-y-1 rounded-lg border border-[var(--ml-line)] bg-[var(--ml-card)] px-3 py-2";
@@ -649,10 +722,29 @@ function SoquijJobCard({ job, locale }: { job: ApplicationJob; locale: Locale })
         {failure?.detail ? (
           <p className="text-sm text-[var(--ml-steel)]">{failure.detail}</p>
         ) : null}
-        {payload.query ? (
+        {manualQuery ? (
+          <p className="text-xs text-[var(--ml-steel)]">
+            {c.soquijQuery}: <span className="font-medium text-[var(--ml-ink)]">{manualQuery}</span>
+          </p>
+        ) : payload.query ? (
           <p className="text-xs text-[var(--ml-steel)]">
             {c.soquijQuery}: {payload.query}
           </p>
+        ) : null}
+        {showManual ? (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1">
+            <a
+              href={SOQUIJ_SEARCH_URL}
+              target="_blank"
+              rel="noreferrer"
+              className={adminUi.talLink}
+            >
+              {c.soquijManualOpen}
+            </a>
+            <span className="text-xs text-[var(--ml-steel)]">
+              {soquijManualSearchTip(locale)}
+            </span>
+          </div>
         ) : null}
       </div>
     );
@@ -834,9 +926,13 @@ function SoquijJobCard({ job, locale }: { job: ApplicationJob; locale: Locale })
 function TalJobCard({
   job,
   locale,
+  memberDocs,
+  applicationId,
 }: {
   job: ApplicationJob;
   locale: Locale;
+  memberDocs?: { id: number; document_type?: string | null }[] | null;
+  applicationId?: number;
 }) {
   const tal = parseTalScreeningMessage(job.message);
   if (!tal) {
@@ -878,6 +974,8 @@ function TalJobCard({
               key={`${search.source}-${idx}`}
               search={search}
               locale={locale}
+              memberDocs={memberDocs}
+              applicationId={applicationId}
             />
           ))}
         </div>
@@ -889,9 +987,13 @@ function TalJobCard({
 function JobRow({
   job,
   locale,
+  memberDocs,
+  applicationId,
 }: {
   job: ApplicationJob;
   locale: Locale;
+  memberDocs?: { id: number; document_type?: string | null }[] | null;
+  applicationId?: number;
 }) {
   const isTal = job.job_type === "tal_screening";
   const isSoquij = job.job_type === "soquij_screening";
@@ -905,7 +1007,12 @@ function JobRow({
       </div>
       {isTal ? (
         <div className="mt-3">
-          <TalJobCard job={job} locale={locale} />
+          <TalJobCard
+            job={job}
+            locale={locale}
+            memberDocs={memberDocs}
+            applicationId={applicationId}
+          />
         </div>
       ) : isSoquij ? (
         <div className="mt-3">
@@ -1168,6 +1275,103 @@ function CorpiqMemberControls({
   );
 }
 
+function SoquijMemberControls({
+  applicationId,
+  memberId,
+  job,
+  locale,
+  onStarted,
+}: {
+  applicationId: number;
+  memberId: number;
+  job: ApplicationJob | undefined;
+  locale: Locale;
+  onStarted?: () => void;
+}) {
+  const c = copy(locale);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const inFlight = job?.status === "pending" || job?.status === "running";
+  const failed = job?.status === "failed";
+  const payload = parseSoquijScreeningMessage(job?.message ?? null);
+  const policyBlocked = payload?.error_code === "usage_policy_block";
+  const cooldownUntil = payload?.cooldown_until
+    ? payload.cooldown_until * 1000
+    : job?.updated_at
+      ? Date.parse(job.updated_at) + 2 * 60 * 60 * 1000
+      : null;
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!policyBlocked || cooldownUntil == null || cooldownUntil <= Date.now()) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [policyBlocked, cooldownUntil]);
+  const cooldownActive =
+    policyBlocked && (cooldownUntil == null || now < cooldownUntil);
+  const failureCopy = formatSoquijFailure(payload, locale);
+
+  const run = async () => {
+    if (cooldownActive || !failed) return;
+    if (!window.confirm(c.soquijRerunConfirm)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await startSoquijScreening(applicationId, memberId, { force: true });
+      onStarted?.();
+    } catch (e) {
+      setError(formatAdminFetchError(e, locale));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!job) return null;
+
+  return (
+    <div className="border-b border-[var(--ml-line)] py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm font-medium text-[var(--ml-ink)]">SOQUIJ</p>
+        <div className="flex flex-wrap items-center gap-2">
+          {inFlight ? (
+            <span className="admin-status admin-status-collecting">
+              {job.status === "pending"
+                ? locale === "fr"
+                  ? "En file…"
+                  : "Queued…"
+                : locale === "fr"
+                  ? "En cours…"
+                  : "Running…"}
+            </span>
+          ) : failed ? (
+            <button
+              type="button"
+              disabled={busy || cooldownActive}
+              title={
+                cooldownActive
+                  ? locale === "fr"
+                    ? "SOQUIJ a bloqué cette recherche. Attendez quelques heures avant de réessayer."
+                    : "SOQUIJ blocked this search. Wait a few hours before retrying."
+                  : undefined
+              }
+              className={`${adminUi.btnSecondary} disabled:opacity-50`}
+              onClick={() => void run()}
+            >
+              {cooldownActive ? c.soquijRetryLater : c.soquijRerun}
+            </button>
+          ) : null}
+        </div>
+      </div>
+      {failed && failureCopy ? (
+        <div className={`${adminUi.alertWarn} mt-2 space-y-1`}>
+          <p className="font-medium">{failureCopy.title}</p>
+          <p className="text-sm">{failureCopy.detail}</p>
+        </div>
+      ) : null}
+      {error ? <p className={`${adminUi.alertError} mt-2`}>{error}</p> : null}
+    </div>
+  );
+}
+
 export default function ScreeningJobs({
   jobs,
   jobMemberLabel,
@@ -1178,6 +1382,7 @@ export default function ScreeningJobs({
   applicationId,
   isSuperAdmin = false,
   onCorpiqStarted,
+  onSoquijStarted,
 }: {
   jobs: ApplicationJob[];
   jobMemberLabel: (memberId: number) => string;
@@ -1189,6 +1394,7 @@ export default function ScreeningJobs({
   applicationId?: number;
   isSuperAdmin?: boolean;
   onCorpiqStarted?: (memberId: number) => void;
+  onSoquijStarted?: (memberId: number) => void;
 }) {
   const { locale } = useAdminLocaleContext();
   const c = copy(locale);
@@ -1299,6 +1505,25 @@ export default function ScreeningJobs({
                 }
               />
             ) : null}
+            {isSuperAdmin && applicationId ? (
+              <SoquijMemberControls
+                applicationId={applicationId}
+                memberId={memberId}
+                job={
+                  jobs.find(
+                    (job) =>
+                      job.application_member_id === memberId &&
+                      job.job_type === "soquij_screening"
+                  ) ?? memberJobs.find((job) => job.job_type === "soquij_screening")
+                }
+                locale={locale}
+                onStarted={
+                  onSoquijStarted
+                    ? () => onSoquijStarted(memberId)
+                    : undefined
+                }
+              />
+            ) : null}
             {memberJobs
               .filter(
                 (job) =>
@@ -1307,7 +1532,13 @@ export default function ScreeningJobs({
                   job.job_type !== "corpiq_screening"
               )
               .map((job) => (
-                <JobRow key={job.id} job={job} locale={locale} />
+                <JobRow
+                  key={job.id}
+                  job={job}
+                  locale={locale}
+                  memberDocs={memberById.get(memberId)?.documents}
+                  applicationId={applicationId}
+                />
               ))}
           </div>
         </div>

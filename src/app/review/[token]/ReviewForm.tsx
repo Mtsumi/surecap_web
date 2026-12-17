@@ -4,20 +4,32 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   JanitorReview,
-  JanitorReviewChecklist,
   JanitorReviewMember,
+  UploadQuality,
   confirmReviewMemberIdentity,
   fetchJanitorReview,
   fetchReviewCreditConsentBlob,
   fetchReviewDocumentBlob,
   fetchReviewGuarantorOfferEmailDraft,
   fetchReviewRejectionEmailDraft,
+  requestJanitorCreditSignature,
   submitJanitorReview,
+  uploadJanitorReviewDocument,
 } from "@/lib/api";
 import { applicationStatusLabel } from "@/lib/adminStatus";
+import {
+  JANITOR_REVIEW_UPLOAD_TYPES,
+  documentTypeLabel,
+  formatFileSize,
+} from "@/lib/adminDocuments";
 import { formatAdminFetchError } from "@/lib/adminFetchError";
 import { adminUi, applicationStatusClass } from "@/lib/adminUi";
+import { ACCEPTED_UPLOAD_TYPES } from "@/lib/documentUpload";
 import { facebookLink } from "@/lib/facebookSearch";
+import {
+  uploadQualityBanner,
+  uploadQualityTone,
+} from "@/lib/uploadQuality";
 import RejectionEmailComposer, {
   type RejectionComposeValues,
 } from "@/app/admin/components/RejectionEmailComposer";
@@ -26,15 +38,16 @@ import MemberIdentityPanel, {
   IdentityGateBanner,
   IdentityUnlockStrip,
 } from "@/app/admin/components/MemberIdentityPanel";
+import MemberDueDiligenceChecks from "@/app/admin/components/MemberDueDiligenceChecks";
 import LocaleToggle from "@/components/LocaleToggle";
 import { useAdminCopy } from "@/app/admin/AdminLocaleContext";
 import type { AdminMessageKey } from "@/lib/adminI18n";
-
-const EMPTY_CHECKLIST: JanitorReviewChecklist = {
-  called_employer: false,
-  called_landlord: false,
-  checked_social: false,
-};
+import {
+  checklistComplete as memberChecklistComplete,
+  emptyChecklist,
+  parseChecklist,
+  type JanitorReviewChecklist,
+} from "@/lib/janitorChecklist";
 
 function roleLabel(role: string, t: (key: AdminMessageKey) => string): string {
   switch (role) {
@@ -180,12 +193,40 @@ function MemberCard({
   const [idIsPdf, setIdIsPdf] = useState(false);
   const [idError, setIdError] = useState<string | null>(null);
   const [identityBusy, setIdentityBusy] = useState(false);
+  const [docType, setDocType] = useState(JANITOR_REVIEW_UPLOAD_TYPES[0]);
+  const [docFiles, setDocFiles] = useState<File[]>([]);
+  const [docFileInputKey, setDocFileInputKey] = useState(0);
+  const [docsBusy, setDocsBusy] = useState<"upload" | "sign" | null>(null);
+  const [docsError, setDocsError] = useState<string | null>(null);
+  const [uploadQuality, setUploadQuality] = useState<UploadQuality | null>(null);
+  const signStorageKey = `janitor-credit-sign:${token}:${member.id}`;
+  const [signRequested, setSignRequested] = useState(false);
+  const canUpload = Boolean(member.can_upload_documents) && !disabled;
+  const consentSigned = Boolean(member.credit_consent_signed);
+  const apiPending = Boolean(member.credit_consent_signature_pending);
+  const signaturePending = apiPending || signRequested;
+  const qualityBanner = uploadQualityBanner(uploadQuality, locale);
+  const qualityTone = uploadQualityTone(uploadQuality);
 
   useEffect(() => {
     return () => {
       if (idPreviewUrl) URL.revokeObjectURL(idPreviewUrl);
     };
   }, [idPreviewUrl]);
+
+  useEffect(() => {
+    // Prefer server pending; clear sticky local/session state when the token expires.
+    if (apiPending || consentSigned) {
+      setSignRequested(true);
+      return;
+    }
+    try {
+      window.sessionStorage.removeItem(signStorageKey);
+    } catch {
+      /* ignore */
+    }
+    setSignRequested(false);
+  }, [apiPending, consentSigned, signStorageKey]);
 
   async function openDoc(
     docId: number | null | undefined,
@@ -236,6 +277,61 @@ function MemberCard({
       setIdentityBusy(false);
     }
   }
+
+  async function uploadDoc() {
+    if (docFiles.length === 0 || !canUpload) return;
+    setDocsBusy("upload");
+    setDocsError(null);
+    setUploadQuality(null);
+    try {
+      let lastQuality: UploadQuality | null = null;
+      for (const file of docFiles) {
+        const result = await uploadJanitorReviewDocument(
+          token,
+          member.id,
+          docType,
+          file
+        );
+        onIdentityUpdated(result.review);
+        lastQuality = result.quality;
+      }
+      setUploadQuality(lastQuality);
+      setDocFiles([]);
+      setDocFileInputKey((k) => k + 1);
+      onIdentityFlash?.(t("reviewDocsUploadOk").replace("{name}", member.name));
+    } catch (err: unknown) {
+      setDocsError(formatAdminFetchError(err, locale, t("reviewDocsUploadFail")));
+    } finally {
+      setDocsBusy(null);
+    }
+  }
+
+  async function askSign() {
+    if (!canUpload || consentSigned) return;
+    if (!(member.email || "").trim()) {
+      setDocsError(t("reviewAskSignNoEmail"));
+      return;
+    }
+    setDocsBusy("sign");
+    setDocsError(null);
+    try {
+      const updated = await requestJanitorCreditSignature(token, member.id, locale);
+      onIdentityUpdated(updated);
+      setSignRequested(true);
+      try {
+        window.sessionStorage.setItem(signStorageKey, "1");
+      } catch {
+        /* ignore quota / private mode */
+      }
+      onIdentityFlash?.(t("reviewAskSignOk").replace("{name}", member.name));
+    } catch (err: unknown) {
+      setDocsError(formatAdminFetchError(err, locale, t("reviewAskSignFail")));
+    } finally {
+      setDocsBusy(null);
+    }
+  }
+
+  const documents = member.documents ?? [];
 
   return (
     <section className={adminUi.card}>
@@ -306,16 +402,133 @@ function MemberCard({
         <ContactRow label={t("reviewHrPhone")} value={member.hr_phone} />
         <FacebookRow member={member} />
         <ContactRow label="LinkedIn" value={member.linkedin_url} />
+        <div className="sm:col-span-2">
+          <dt className="admin-field-label">{t("reviewDocsTitle")}</dt>
+          <dd className="admin-field-value">
+            {documents.length === 0 ? (
+              <p className="text-[var(--ml-steel)]">{t("reviewDocsEmpty")}</p>
+            ) : (
+              <ul className="space-y-1 text-sm">
+                {documents.map((doc) => (
+                  <li key={doc.id}>
+                    <button
+                      type="button"
+                      className={adminUi.link}
+                      onClick={() =>
+                        void openDoc(doc.id, t("reviewDocsUploadFail"))
+                      }
+                    >
+                      {documentTypeLabel(doc.document_type)}
+                    </button>
+                    <span className="text-[var(--ml-steel)]">
+                      {" "}
+                      · {doc.original_filename}
+                      {doc.byte_size
+                        ? ` · ${formatFileSize(doc.byte_size)}`
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {canUpload ? (
+              <div className="mt-3 space-y-2 rounded border border-[var(--ml-line)] bg-white p-3">
+                <label className="block text-xs font-medium text-[var(--ml-steel)]">
+                  {t("reviewDocsType")}
+                  <select
+                    className="mt-1 w-full rounded border border-[var(--ml-line)] px-2 py-1.5 text-sm text-[var(--ml-ink)]"
+                    value={docType}
+                    disabled={Boolean(docsBusy) || submitting}
+                    onChange={(e) => setDocType(e.target.value)}
+                  >
+                    {JANITOR_REVIEW_UPLOAD_TYPES.map((type) => (
+                      <option key={type} value={type}>
+                        {documentTypeLabel(type)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block text-xs font-medium text-[var(--ml-steel)]">
+                  {t("reviewDocsFile")}
+                  <input
+                    key={docFileInputKey}
+                    type="file"
+                    multiple
+                    accept={ACCEPTED_UPLOAD_TYPES}
+                    className="mt-1 block w-full text-sm"
+                    disabled={Boolean(docsBusy) || submitting}
+                    onChange={(e) =>
+                      setDocFiles(Array.from(e.target.files ?? []))
+                    }
+                  />
+                </label>
+                {docFiles.length > 1 ? (
+                  <p className="text-xs text-[var(--ml-steel)]">
+                    {docFiles.length}{" "}
+                    {locale === "fr" ? "fichiers" : "files"}
+                  </p>
+                ) : null}
+                <button
+                  type="button"
+                  className={adminUi.btnSecondary}
+                  disabled={
+                    docFiles.length === 0 || Boolean(docsBusy) || submitting
+                  }
+                  onClick={() => void uploadDoc()}
+                >
+                  {docsBusy === "upload"
+                    ? t("reviewDocsUploading")
+                    : t("reviewDocsUpload")}
+                </button>
+                {qualityBanner ? (
+                  <p
+                    className={
+                      qualityTone === "fail"
+                        ? "text-sm text-[#7f1d1d]"
+                        : "text-sm text-[#92400e]"
+                    }
+                    role="status"
+                  >
+                    {qualityBanner}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+          </dd>
+        </div>
         {member.credit_consent_document_id ? (
           <CreditConsentPreview token={token} documentId={member.credit_consent_document_id} />
         ) : (
           <div className="sm:col-span-2">
             <dt className="admin-field-label">{t("reviewCreditConsent")}</dt>
             <dd className="admin-field-value text-[var(--ml-steel)]">
-              {t("reviewCreditConsentMissing")}
+              {consentSigned
+                ? t("reviewCreditConsent")
+                : t("reviewCreditConsentUnsigned")}
+              {canUpload && !consentSigned ? (
+                <div className="mt-2">
+                  <button
+                    type="button"
+                    className={adminUi.btnSecondary}
+                    disabled={
+                      Boolean(docsBusy) || submitting || signaturePending
+                    }
+                    onClick={() => void askSign()}
+                  >
+                    {docsBusy === "sign"
+                      ? t("reviewAskSignSending")
+                      : signaturePending
+                        ? t("reviewAskSignSent")
+                        : t("reviewAskSign")}
+                  </button>
+                </div>
+              ) : null}
             </dd>
           </div>
         )}
+        {docsError ? (
+          <div className="sm:col-span-2 text-sm text-[#7f1d1d]">{docsError}</div>
+        ) : null}
       </dl>
     </section>
   );
@@ -329,7 +542,8 @@ export default function ReviewForm({ token }: { token: string }) {
   const [submitting, setSubmitting] = useState(false);
   const [showRefuse, setShowRefuse] = useState(false);
   const [showOffer, setShowOffer] = useState(false);
-  const [checklist, setChecklist] = useState<JanitorReviewChecklist>(EMPTY_CHECKLIST);
+  const [checklist, setChecklist] =
+    useState<JanitorReviewChecklist>(emptyChecklist);
   const [stripBusy, setStripBusy] = useState(false);
   const [stripIdPreviewUrl, setStripIdPreviewUrl] = useState<string | null>(null);
   const [stripIdIsPdf, setStripIdIsPdf] = useState(false);
@@ -349,7 +563,7 @@ export default function ReviewForm({ token }: { token: string }) {
       .then((data) => {
         if (cancelled) return;
         setReview(data);
-        if (data.checklist) setChecklist(data.checklist);
+        if (data.checklist) setChecklist(parseChecklist(data.checklist));
         setError(null);
       })
       .catch((err: unknown) => {
@@ -364,20 +578,62 @@ export default function ReviewForm({ token }: { token: string }) {
     };
   }, [token]);
 
-  const showLandlordCheck = useMemo(
-    () =>
-      Boolean(
-        review?.members?.some((member) => member.role !== "guarantor")
-      ),
-    [review?.members]
+  // Soft-refresh while waiting for a tenant signature (focus + light poll).
+  const awaitingConsentSignature = Boolean(
+    review?.members.some(
+      (member) =>
+        !member.credit_consent_signed && !member.credit_consent_document_id
+    )
   );
+  useEffect(() => {
+    if (!awaitingConsentSignature) return;
+    let cancelled = false;
+    const refresh = () => {
+      if (document.visibilityState === "hidden") return;
+      void fetchJanitorReview(token)
+        .then((data) => {
+          if (cancelled) return;
+          setReview(data);
+          if (data.checklist) setChecklist(parseChecklist(data.checklist));
+        })
+        .catch(() => {
+          /* keep current review; next tick / focus can retry */
+        });
+    };
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    const intervalId = window.setInterval(refresh, 15_000);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+      window.clearInterval(intervalId);
+    };
+  }, [token, awaitingConsentSignature]);
 
   const allChecked = useMemo(
     () =>
-      checklist.called_employer &&
-      checklist.checked_social &&
-      (!showLandlordCheck || checklist.called_landlord),
-    [checklist, showLandlordCheck]
+      memberChecklistComplete(
+        checklist,
+        (review?.members || []).map((m) => ({
+          id: m.id,
+          role: m.role,
+          member_status: m.member_status,
+          name: m.name,
+          phone: m.phone,
+          employer_name: m.employer_name,
+          hr_name: m.hr_name,
+          hr_phone: m.hr_phone,
+          landlord_name: m.landlord_name,
+          landlord_phone: m.landlord_phone,
+          previous_landlord_name: m.previous_landlord_name,
+          previous_landlord_phone: m.previous_landlord_phone,
+          no_previous_landlord_contact: m.no_previous_landlord_contact,
+          facebook_url: m.facebook_url,
+          identity: m.identity,
+        }))
+      ),
+    [checklist, review?.members]
   );
 
   async function openStripDoc(
@@ -469,7 +725,7 @@ export default function ReviewForm({ token }: { token: string }) {
             : undefined,
       });
       setReview(updated);
-      if (updated.checklist) setChecklist(updated.checklist);
+      if (updated.checklist) setChecklist(parseChecklist(updated.checklist));
       setShowRefuse(false);
       setShowOffer(false);
     } catch (err: unknown) {
@@ -669,56 +925,24 @@ export default function ReviewForm({ token }: { token: string }) {
             </p>
           </div>
           <div className={`${adminUi.cardPad} space-y-4`}>
-            <div className="space-y-3">
-              <label className="flex items-start gap-3 text-sm text-[var(--ml-ink)]">
-                <input
-                  type="checkbox"
-                  className="mt-0.5"
-                  checked={review.identity?.ready_for_accept !== false}
-                  disabled
-                  readOnly
-                />
-                <span>
-                  {t("reviewIdentityConfirmedCheckbox")}
-                  {review.stage === "janitor" &&
-                  review.identity?.ready_for_accept === false ? (
-                    <span className="mt-0.5 block text-[var(--ml-steel)]">
-                      {t("reviewIdentityOpenThenYesNo")}
-                    </span>
-                  ) : null}
-                </span>
-              </label>
-              {(
-                [
-                  ["called_employer", "reviewCheckEmployer"],
-                  ...(showLandlordCheck
-                    ? ([["called_landlord", "reviewCheckLandlord"]] as const)
-                    : []),
-                  ["checked_social", "reviewCheckSocial"],
-                ] as const
-              ).map(([key, labelKey]) => (
-                <label
-                  key={key}
-                  className="flex items-start gap-3 text-sm text-[var(--ml-ink)]"
-                >
-                  <input
-                    type="checkbox"
-                    className="mt-0.5"
-                    checked={checklist[key]}
-                    disabled={
-                      review.stage !== "janitor" || submitting || showRefuse
-                    }
-                    onChange={(event) =>
-                      setChecklist((current) => ({
-                        ...current,
-                        [key]: event.target.checked,
-                      }))
-                    }
-                  />
-                  <span>{t(labelKey)}</span>
-                </label>
-              ))}
-            </div>
+            <label className="flex items-start gap-3 text-sm text-[var(--ml-ink)]">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={review.identity?.ready_for_accept !== false}
+                disabled
+                readOnly
+              />
+              <span>
+                {t("reviewIdentityConfirmedCheckbox")}
+                {review.stage === "janitor" &&
+                review.identity?.ready_for_accept === false ? (
+                  <span className="mt-0.5 block text-[var(--ml-steel)]">
+                    {t("reviewIdentityOpenThenYesNo")}
+                  </span>
+                ) : null}
+              </span>
+            </label>
             {review.stage === "janitor" &&
             review.identity?.ready_for_accept === false ? (
               <div className="space-y-3 border-t border-[var(--ml-line)] pt-3">
@@ -750,6 +974,25 @@ export default function ReviewForm({ token }: { token: string }) {
                   ))}
               </div>
             ) : null}
+            <div className="border-t border-[var(--ml-line)] pt-3">
+              <MemberDueDiligenceChecks
+                members={review.members}
+                checklist={checklist}
+                disabled={
+                  review.stage !== "janitor" || submitting || showRefuse
+                }
+                onChange={
+                  review.stage === "janitor" && !submitting && !showRefuse
+                    ? setChecklist
+                    : undefined
+                }
+                onOpenId={(m) => {
+                  const full = review.members.find((x) => x.id === m.id);
+                  if (full) void openStripId(full);
+                }}
+                showLegacyHousehold={review.stage !== "janitor"}
+              />
+            </div>
           </div>
         </section>
       ) : null}

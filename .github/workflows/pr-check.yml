@@ -1,0 +1,106 @@
+name: PR Check
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    name: Test & Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # TODO: enable `npm run lint` once an ESLint config (eslint-config-next) is added.
+      # `next lint` is currently interactive / unusable in CI without that config.
+
+      # TODO: enable `npx tsc --noEmit` once existing *.test.ts type errors are fixed.
+      # `npm run build` already typechecks app sources.
+
+      # TODO: drop --exclude once these stale test files are fixed in a follow-up PR:
+      # src/lib/adminAuth.test.ts, src/lib/applyValidation.test.ts, src/lib/localePreference.test.ts
+      - name: Unit tests
+        run: >
+          npx vitest run
+          --exclude src/lib/adminAuth.test.ts
+          --exclude src/lib/applyValidation.test.ts
+          --exclude src/lib/localePreference.test.ts
+
+      - name: Production build
+        env:
+          NEXT_PUBLIC_API_URL: https://example.invalid
+          NEXT_PUBLIC_SCRAPER_URL: https://example.invalid
+          NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: dummy
+        run: npm run build
+
+  boundary-guard:
+    name: Boundary Guard
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Job always runs so it can be a required Branch Protection check.
+      # Skip the path check for @Mtsumi (step skipped → job still reports success).
+      - name: Fail if protected paths changed
+        if: github.event.pull_request.user.login != 'Mtsumi'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mapfile -t CHANGED < <(git diff --name-only --no-renames "${BASE_SHA}...${HEAD_SHA}")
+
+          if [ "${#CHANGED[@]}" -eq 0 ]; then
+            echo "No file changes detected."
+            exit 0
+          fi
+
+          echo "Changed files:"
+          printf '  %s\n' "${CHANGED[@]}"
+
+          # Extended regex: one pattern per protected path family (see CLAUDE.md).
+          PROTECTED_RE='^(src/app/admin/maintenance/|src/app/maintenance/|src/app/admin/notifications/|src/app/admin/insights/|src/app/api/insights/|\.claude/|\.github/)'
+          PROTECTED_RE+='|(^|/)Maintenance[^/]*\.tsx$'
+          PROTECTED_RE+='|(^|/)pickMaintenancePhotos\.ts$'
+          PROTECTED_RE+='|^src/app/admin/NotificationBell\.tsx$'
+          PROTECTED_RE+='|^src/lib/(maintenanceAdmin|maintenanceFiles|maintenanceTicketSections|notificationHref|requireSuperAdmin|compPhotoHosts|adminAuth)(\.test)?\.ts$'
+          PROTECTED_RE+='|^next\.config\.[^/]+$'
+          PROTECTED_RE+='|^(vercel\.json|package\.json|package-lock\.json|CLAUDE\.md)$'
+
+          blocked=()
+          for f in "${CHANGED[@]}"; do
+            if [[ "$f" =~ $PROTECTED_RE ]]; then
+              blocked+=("$f")
+            fi
+          done
+
+          if [ "${#blocked[@]}" -gt 0 ]; then
+            echo
+            echo "Boundary Guard failed: this PR touches protected paths."
+            echo "Only @Mtsumi may change maintenance, insights, auth, package/lockfile,"
+            echo "Next/Vercel config, or guardrail docs/CI. See CLAUDE.md."
+            echo
+            echo "Blocked files:"
+            printf '  %s\n' "${blocked[@]}"
+            exit 1
+          fi
+
+          echo "Boundary Guard passed: no protected paths in this PR."

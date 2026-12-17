@@ -3,6 +3,7 @@ import {
   ACCEPTED_ID_UPLOAD_TYPES,
   ACCEPTED_ID_UPLOAD_TYPES_WITH_PDF,
   ACCEPTED_UPLOAD_TYPES,
+  inferIdKindFromDocumentTypes,
 } from "./documentUpload";
 
 describe("file-browser accept types", () => {
@@ -28,5 +29,33 @@ describe("file-browser accept types", () => {
     expect(ACCEPTED_ID_UPLOAD_TYPES_WITH_PDF).toBe(ACCEPTED_UPLOAD_TYPES);
     expect(ACCEPTED_ID_UPLOAD_TYPES_WITH_PDF).toMatch(/\.pdf/);
     expect(ACCEPTED_ID_UPLOAD_TYPES_WITH_PDF).toMatch(/image\/\*/);
+  });
+});
+
+describe("inferIdKindFromDocumentTypes", () => {
+  it("returns fallback when no ID docs", () => {
+    expect(inferIdKindFromDocumentTypes(["selfie", "pay_slip_1"])).toBe("passport");
+  });
+
+  it("picks medicare when that slot is present", () => {
+    expect(
+      inferIdKindFromDocumentTypes(["id_medicare", "selfie"])
+    ).toBe("medicare");
+  });
+
+  it("prefers complete driver licence over a stray medicare", () => {
+    expect(
+      inferIdKindFromDocumentTypes([
+        "id_driver_licence_front",
+        "id_driver_licence_back",
+        "id_medicare",
+      ])
+    ).toBe("driver_licence");
+  });
+
+  it("uses partial licence when only one side exists", () => {
+    expect(
+      inferIdKindFromDocumentTypes(["id_driver_licence_back"])
+    ).toBe("driver_licence");
   });
 });

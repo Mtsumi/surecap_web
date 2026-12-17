@@ -219,6 +219,8 @@ export type TalDossier = {
   intervenants?: TalMatchedParty[];
   detail_skipped?: boolean;
   detail_error?: string;
+  /** Persisted Dropbox PDF for in-admin view (replaces Open on TAL). */
+  pdf_document_id?: number;
 };
 
 export type TalSearch = {
@@ -387,8 +389,9 @@ export function incomeExtractFlagLabel(flag: string, locale: Locale = "fr"): str
     name_partial_missing: "Nom du talon ne correspond pas pleinement au formulaire",
     employer_mismatch_form: "Employeur du talon ≠ contact RH",
     net_vs_declared_income: "Net du talon différent du revenu déclaré",
+    net_vision_disagrees: "Net texte PDF ≠ relecture vision (vérifier le talon)",
     pay_math_inconsistent: "Calcul heures × taux incohérent",
-    payslip_stale: "Date de paie trop ancienne (plus de 6 mois)",
+    payslip_stale: "Date de paie trop ancienne (plus de 6 semaines)",
     payslip_date_in_future: "Date de paie dans le futur",
     payslip_stale_or_future: "Date de paie trop ancienne ou dans le futur",
     income_doc_missing: "Talon de paie manquant",
@@ -406,10 +409,11 @@ export function incomeExtractFlagLabel(flag: string, locale: Locale = "fr"): str
     name_partial_missing: "Pay stub name doesn't fully match the form name",
     employer_mismatch_form: "Pay stub employer doesn't match the HR contact",
     net_vs_declared_income: "Pay stub net differs from the income on the form",
+    net_vision_disagrees: "PDF text net ≠ vision re-read (check the stub)",
     pay_math_inconsistent: "Hours × rate math doesn't add up",
-    payslip_stale: "Pay date is older than 6 months",
+    payslip_stale: "Pay date is older than 6 weeks",
     payslip_date_in_future: "Pay date is in the future",
-    payslip_stale_or_future: "Pay date is older than 6 months or in the future",
+    payslip_stale_or_future: "Pay date is older than 6 weeks or in the future",
     income_doc_missing: "Pay stub missing",
     income_doc_unreadable: "Pay stub unreadable",
     income_doc_partial: "Fewer than 3 pay stubs uploaded",
@@ -870,6 +874,9 @@ export function idScreeningContextLabel(
 
 // ── SOQUIJ ──────────────────────────────────────────────────────────────────
 
+/** Public SOQUIJ home — captcha-free deep search URLs are not available. */
+export const SOQUIJ_SEARCH_URL = "https://citoyens.soquij.qc.ca/";
+
 export type SoquijDecision = {
   title?: string;
   parties?: string;
@@ -909,6 +916,8 @@ export type SoquijScreeningPayload = {
   error_code?: string;
   stage_label?: string;
   error?: string;
+  cooldown_until?: number;
+  cooldown_seconds_remaining?: number;
 };
 
 /** Fields that must be a string (or absent) in a SOQUIJ payload. */
@@ -999,6 +1008,37 @@ export function formatTalFailure(
   return { title, detail: detail || title };
 }
 
+/** Query string for a janitor to paste into SOQUIJ (primary, else queries). */
+export function soquijManualSearchQuery(
+  payload: SoquijScreeningPayload | null | undefined
+): string | null {
+  if (!payload) return null;
+  const primary = typeof payload.query === "string" ? payload.query.trim() : "";
+  if (primary) return primary;
+  const fromList = (payload.queries ?? [])
+    .map((q) => (typeof q === "string" ? q.trim() : ""))
+    .filter(Boolean);
+  return fromList[0] || null;
+}
+
+/** True when admin should offer the public SOQUIJ site for a manual check. */
+export function soquijOffersManualSearch(
+  payload: SoquijScreeningPayload | null | undefined
+): boolean {
+  if (!payload) return false;
+  if (payload.error_code === "no_family_name") return false;
+  const status = (payload.status || "").toLowerCase();
+  if (status === "failed" || status === "skipped") return true;
+  return Boolean(payload.error_code);
+}
+
+/** Short tip for party-name / TAL filters used by the worker. */
+export function soquijManualSearchTip(locale: Locale = "fr"): string {
+  return locale === "fr"
+    ? "Nom des parties, tribunal TAL/RDL, ~10 dernières années."
+    : "Party names (nom des parties), TAL/RDL tribunal, last ~10 years.";
+}
+
 /** Admin-facing SOQUIJ fail/skip title + body (FR/EN). Prefer error_code over raw stacks. */
 export function formatSoquijFailure(
   payload: SoquijScreeningPayload | null,
@@ -1026,6 +1066,18 @@ export function formatSoquijFailure(
         ? "Le site SOQUIJ n'a pas terminé de charger. Relancez quand le site est accessible."
         : "The SOQUIJ site did not finish loading. Re-run when the site is reachable.",
     },
+    usage_policy_block: {
+      title: fr ? "SOQUIJ: politique d'utilisation" : "SOQUIJ usage policy block",
+      detail: fr
+        ? "SOQUIJ a refusé la recherche automatisée. N'enfilez pas tout de suite. Attendez quelques heures, ou cherchez le nom manuellement sur citoyens.soquij.qc.ca."
+        : "SOQUIJ blocked this automated search. Do not re-run right away. Wait a few hours, or search the name manually on citoyens.soquij.qc.ca.",
+    },
+    captcha_error: {
+      title: fr ? "Erreur captcha SOQUIJ" : "SOQUIJ captcha error",
+      detail: fr
+        ? "Le reCAPTCHA SOQUIJ n'a pas pu être résolu. Vérifiez CAPTCHA_API_KEY et les logs du worker, puis relancez une fois."
+        : "SOQUIJ reCAPTCHA could not be solved. Check CAPTCHA_API_KEY and browser worker logs, then re-run once.",
+    },
     worker_timeout: {
       title: fr ? "Délai dépassé" : "Timed out",
       detail: fr
@@ -1044,16 +1096,38 @@ export function formatSoquijFailure(
         ? "Le worker SOQUIJ s'est arrêté de façon inattendue. Vérifiez les logs puis relancez."
         : "The SOQUIJ worker stopped unexpectedly. Check logs, then Re-run.",
     },
+    stale_running: {
+      title: fr ? "SOQUIJ bloqué (auto-échec)" : "SOQUIJ stuck (auto-failed)",
+      detail: fr
+        ? "La tâche était encore « en cours » après un arrêt du worker. Relancez quand il est en santé."
+        : "The job was still marked running after the worker likely died. Re-run when the browser worker is healthy.",
+    },
   };
-  if (code && byCode[code]) return byCode[code];
-  const title = stripEmDashes(
-    payload.stage_label || (fr ? "Échec SOQUIJ" : "SOQUIJ failed")
-  );
-  const detail = stripEmDashes(
-    payload.summary || payload.reason || payload.error || ""
-  );
-  if (!detail && !payload.stage_label) return null;
-  return { title, detail: detail || title };
+  let result: { title: string; detail: string } | null = null;
+  if (code && byCode[code]) {
+    result = byCode[code];
+  } else {
+    const title = stripEmDashes(
+      payload.stage_label || (fr ? "Échec SOQUIJ" : "SOQUIJ failed")
+    );
+    const detail = stripEmDashes(
+      payload.summary || payload.reason || payload.error || ""
+    );
+    if (!detail && !payload.stage_label) return null;
+    result = { title, detail: detail || title };
+  }
+
+  const query = soquijManualSearchQuery(payload);
+  if (query && soquijOffersManualSearch(payload) && code !== "no_family_name") {
+    const tip = soquijManualSearchTip(locale);
+    const manual = fr
+      ? ` Recherche manuelle: « ${query} » sur citoyens.soquij.qc.ca (${tip})`
+      : ` Manual search: “${query}” on citoyens.soquij.qc.ca (${tip})`;
+    if (!result.detail.includes(query)) {
+      result = { ...result, detail: `${result.detail}${manual}` };
+    }
+  }
+  return result;
 }
 
 const VALID_APPLICANT_ROLES = new Set(["respondent", "plaintiff"]);

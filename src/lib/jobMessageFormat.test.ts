@@ -94,7 +94,7 @@ describe("jobMessageFormat", () => {
 
   it("labels stale vs future pay dates in plain language", () => {
     expect(incomeExtractFlagLabel("payslip_stale", "en")).toBe(
-      "Pay date is older than 6 months"
+      "Pay date is older than 6 weeks"
     );
     expect(incomeExtractFlagLabel("payslip_date_in_future", "en")).toBe(
       "Pay date is in the future"
@@ -109,7 +109,7 @@ describe("jobMessageFormat", () => {
     expect(incomeExtractFlagLabel("income_doc_partial", "en")).toBe(
       "Fewer than 3 pay stubs uploaded"
     );
-    expect(incomeExtractFlagLabel("payslip_stale", "fr")).toContain("6 mois");
+    expect(incomeExtractFlagLabel("payslip_stale", "fr")).toContain("6 semaines");
     expect(incomeExtractFlagLabel("payslip_stale_or_future", "en")).toMatch(/future/i);
     expect(incomeExtractFlagLabel("payslip_stale_or_future", "fr")).toMatch(/futur/i);
   });
