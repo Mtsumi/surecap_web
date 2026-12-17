@@ -8,7 +8,6 @@ import {
   DueDiligenceMember,
   JanitorReviewChecklist,
   MemberChecklistTick,
-  SoquijManualResult,
   checklistTargetMembers,
   employerContactLine,
   facebookCheckLink,
@@ -24,15 +23,6 @@ const CHECK_LABELS: Record<MemberChecklistTick, AdminMessageKey> = {
   called_landlord: "reviewCheckLandlord",
   checked_social: "reviewCheckSocial",
 };
-
-const SOQUIJ_RESULT_OPTIONS: {
-  value: SoquijManualResult;
-  label: AdminMessageKey;
-}[] = [
-  { value: "clear", label: "reviewSoquijClear" },
-  { value: "possible_match", label: "reviewSoquijPossibleMatch" },
-  { value: "match_saved", label: "reviewSoquijMatchSaved" },
-];
 
 function MetaLink({
   href,
@@ -129,8 +119,9 @@ export default function MemberDueDiligenceChecks({
   disabled,
   onChange,
   onOpenId,
-  onSoquijResultChange,
+  onSoquijCheckedChange,
   savingSoquijMemberId,
+  showSoquijCheck = false,
   showLegacyHousehold,
 }: {
   members: DueDiligenceMember[];
@@ -138,11 +129,9 @@ export default function MemberDueDiligenceChecks({
   disabled?: boolean;
   onChange?: (next: JanitorReviewChecklist) => void;
   onOpenId?: (member: DueDiligenceMember) => void;
-  onSoquijResultChange?: (
-    memberId: number,
-    result: SoquijManualResult
-  ) => void;
+  onSoquijCheckedChange?: (memberId: number, checked: boolean) => void;
   savingSoquijMemberId?: number | null;
+  showSoquijCheck?: boolean;
   /** Read-only household ticks from pre-per-member storage. */
   showLegacyHousehold?: boolean;
 }) {
@@ -252,18 +241,22 @@ export default function MemberDueDiligenceChecks({
                 </span>
               </label>
             ))}
-            <section className="space-y-3 rounded-md border border-[var(--ml-line)] bg-[var(--ml-paper)] p-3">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-[var(--ml-ink)]">
-                    {t("reviewCheckSoquij")}
-                  </p>
-                  <p className="mt-1 break-words text-xs text-[var(--ml-steel)]">
-                    {t("reviewSoquijSearchName")}: {member.name}
-                  </p>
-                </div>
+            {showSoquijCheck ? (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-[var(--ml-ink)]">
+                <label className="flex items-center gap-3">
+                  <input
+                    type="checkbox"
+                    className="shrink-0"
+                    checked={Boolean(flags.soquij_manual_checked)}
+                    disabled={disabled || !onSoquijCheckedChange || savingSoquij}
+                    onChange={(event) =>
+                      onSoquijCheckedChange?.(member.id, event.target.checked)
+                    }
+                  />
+                  <span>{t("reviewCheckSoquij")}</span>
+                </label>
                 <a
-                  className={`${adminUi.btnSecondary} min-h-10 shrink-0`}
+                  className={adminUi.link}
                   href={SOQUIJ_SEARCH_URL}
                   target="_blank"
                   rel="noreferrer"
@@ -271,39 +264,7 @@ export default function MemberDueDiligenceChecks({
                   {t("reviewSoquijOpen")}
                 </a>
               </div>
-              <div
-                className="grid grid-cols-1 gap-2 sm:grid-cols-3"
-                role="group"
-                aria-label={t("reviewSoquijChooseResult")}
-              >
-                {SOQUIJ_RESULT_OPTIONS.map((option) => {
-                  const selected = flags.soquij_manual_result === option.value;
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      className={`${
-                        selected ? adminUi.btnPrimary : adminUi.btnSecondary
-                      } min-h-10 justify-center text-sm`}
-                      aria-pressed={selected}
-                      disabled={disabled || !onSoquijResultChange || savingSoquij}
-                      onClick={() =>
-                        onSoquijResultChange?.(member.id, option.value)
-                      }
-                    >
-                      {t(option.label)}
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="text-xs text-[var(--ml-steel)]" role="status">
-                {savingSoquij
-                  ? t("reviewSoquijSaving")
-                  : flags.soquij_manual_result
-                    ? t("reviewSoquijSaved")
-                    : t("reviewSoquijOptional")}
-              </p>
-            </section>
+            ) : null}
           </div>
         );
       })}

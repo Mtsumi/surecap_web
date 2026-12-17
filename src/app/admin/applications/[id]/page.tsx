@@ -19,14 +19,13 @@ import {
   offerGuarantor,
   rejectApplication,
   requestCreditCheck,
-  saveSoquijManualResult,
+  saveSoquijManualCheck,
 } from "@/lib/adminApi";
 import {
   checklistComplete as memberChecklistComplete,
   emptyChecklist,
   parseChecklist,
   type JanitorReviewChecklist,
-  type SoquijManualResult,
 } from "@/lib/janitorChecklist";
 import MemberDueDiligenceChecks from "../../components/MemberDueDiligenceChecks";
 import { formatAddressDateRange } from "@/lib/addressFormUtils";
@@ -622,19 +621,15 @@ export default function ApplicationDetailPage() {
     }
   };
 
-  const onSoquijResultChange = async (
-    memberId: number,
-    result: SoquijManualResult
-  ) => {
+  const onSoquijCheckedChange = async (memberId: number, checked: boolean) => {
     setSavingSoquijMemberId(memberId);
     setError(null);
     try {
-      const updated = await saveSoquijManualResult(id, memberId, result);
+      const updated = await saveSoquijManualCheck(id, memberId, checked);
       setApp(updated);
       if (updated.janitor_review_checklist) {
         setChecklist(parseChecklist(updated.janitor_review_checklist));
       }
-      setIdentityFlash(t("reviewSoquijSaved"));
     } catch (e) {
       setError(formatAdminFetchError(e, locale, t("teamError")));
     } finally {
@@ -898,6 +893,7 @@ export default function ApplicationDetailPage() {
                     checklist={checklist}
                     disabled
                     onOpenId={(m) => openMemberId(m.id)}
+                    showSoquijCheck
                     showLegacyHousehold
                   />
                 </div>
@@ -984,8 +980,9 @@ export default function ApplicationDetailPage() {
                       disabled={busy}
                       onChange={setChecklist}
                       onOpenId={(m) => openMemberId(m.id)}
-                      onSoquijResultChange={onSoquijResultChange}
+                      onSoquijCheckedChange={onSoquijCheckedChange}
                       savingSoquijMemberId={savingSoquijMemberId}
+                      showSoquijCheck
                     />
                   </div>
                   {!identityReady ? (

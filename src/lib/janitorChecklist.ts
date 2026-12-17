@@ -10,6 +10,7 @@ export type MemberChecklistFlags = {
   called_employer: boolean;
   called_landlord: boolean;
   checked_social: boolean;
+  soquij_manual_checked?: boolean;
   soquij_manual_result?: SoquijManualResult | null;
   soquij_checked_at?: string | null;
   soquij_checked_by_admin_id?: number | null;
@@ -46,6 +47,7 @@ export const EMPTY_MEMBER_FLAGS: MemberChecklistFlags = {
   called_employer: false,
   called_landlord: false,
   checked_social: false,
+  soquij_manual_checked: false,
   soquij_manual_result: null,
 };
 
@@ -67,10 +69,18 @@ export function parseChecklist(raw: unknown): JanitorReviewChecklist {
         unknown
       >;
       const result = f.soquij_manual_result;
+      const isLegacySoquijResult =
+        result === "clear" ||
+        result === "possible_match" ||
+        result === "match_saved";
       members[String(mid)] = {
         called_employer: Boolean(f.called_employer),
         called_landlord: Boolean(f.called_landlord),
         checked_social: Boolean(f.checked_social),
+        soquij_manual_checked:
+          typeof f.soquij_manual_checked === "boolean"
+            ? f.soquij_manual_checked
+            : isLegacySoquijResult,
         soquij_manual_result:
           result === "clear" ||
           result === "possible_match" ||
