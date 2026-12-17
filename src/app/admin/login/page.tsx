@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { adminLogin, adminMe } from "@/lib/adminApi";
 import { setAdminToken } from "@/lib/adminAuth";
+import { safeAdminLoginNext } from "@/lib/adminLoginRedirect";
 import { adminUi } from "@/lib/adminUi";
 import { formatAdminFetchError } from "@/lib/adminFetchError";
 import { adminHomePath } from "@/lib/maintenanceAdmin";
@@ -32,8 +33,14 @@ export default function AdminLoginPage() {
       if (res.must_change_password) {
         router.replace("/admin/account?required=1");
       } else {
+        const next =
+          typeof window !== "undefined"
+            ? safeAdminLoginNext(
+                new URLSearchParams(window.location.search).get("next")
+              )
+            : null;
         const me = await adminMe();
-        router.replace(adminHomePath(me));
+        router.replace(next ?? adminHomePath(me));
       }
     } catch (err) {
       setError(formatAdminFetchError(err, locale, t("loginError")));
