@@ -32,6 +32,9 @@ function TenantUnitCard({
       className={`${adminUi.cardPad} grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-[minmax(8rem,0.7fr)_minmax(0,1.3fr)] sm:gap-6`}
     >
       <div className="min-w-0">
+        <p className="break-words text-sm font-semibold text-[var(--ml-ink)]">
+          {item.building_name || "—"}
+        </p>
         <p className="text-xs font-semibold uppercase tracking-wide text-[var(--ml-steel)]">
           {t("tenantsUnitLabel")}
         </p>
@@ -121,13 +124,6 @@ export default function TenantDirectoryPage() {
       .then((rows) => {
         if (cancelled) return;
         setBuildings(rows);
-        setBuildingId(
-          (current) =>
-            current ??
-            rows.find((building) => !building.is_house)?.id ??
-            rows[0]?.id ??
-            null
-        );
       })
       .catch((error) => {
         if (!cancelled) {
@@ -151,11 +147,6 @@ export default function TenantDirectoryPage() {
   }, [search]);
 
   useEffect(() => {
-    if (buildingId === null) {
-      setItems([]);
-      setItemsLoading(false);
-      return;
-    }
     let cancelled = false;
     setItemsLoading(true);
     setItemsError(null);
@@ -260,7 +251,7 @@ export default function TenantDirectoryPage() {
         <p className="text-sm font-medium text-[var(--ml-steel)]">
           {itemsLoading
             ? t("tenantsLoading")
-            : buildingId !== null && !itemsError
+            : !itemsError
               ? countLabel
               : ""}
         </p>
@@ -272,8 +263,6 @@ export default function TenantDirectoryPage() {
         </div>
       ) : buildings.length === 0 && !buildingError ? (
         <div className={`${adminUi.empty} mt-2`}>{t("tenantsNoBuildings")}</div>
-      ) : buildingId === null ? (
-        <div className={`${adminUi.empty} mt-2`}>{t("tenantsChooseBuilding")}</div>
       ) : itemsError ? null : items.length === 0 ? (
         <div className={`${adminUi.empty} mt-2`}>
           {query ? t("tenantsNoMatches") : t("tenantsNoUnits")}
