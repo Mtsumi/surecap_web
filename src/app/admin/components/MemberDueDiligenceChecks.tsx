@@ -301,7 +301,7 @@ export default function MemberDueDiligenceChecks({
                   ? t("reviewSoquijSaving")
                   : flags.soquij_manual_result
                     ? t("reviewSoquijSaved")
-                    : t("reviewSoquijRequired")}
+                    : t("reviewSoquijOptional")}
               </p>
             </section>
           </div>
