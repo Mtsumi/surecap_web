@@ -1,10 +1,7 @@
 import { clearAdminToken, getAdminToken } from "./adminAuth";
 import { AdminNetworkError, isAdminNetworkError } from "./adminFetchError";
 import type { MemberDocument } from "./adminDocuments";
-import type {
-  JanitorReviewChecklist,
-  SoquijManualResult,
-} from "./janitorChecklist";
+import type { JanitorReviewChecklist } from "./janitorChecklist";
 
 export type {
   JanitorReviewChecklist,
@@ -542,16 +539,16 @@ export function requestCreditCheck(
   );
 }
 
-export function saveSoquijManualResult(
+export function saveSoquijManualCheck(
   applicationId: number,
   memberId: number,
-  result: SoquijManualResult
+  checked: boolean
 ) {
   return adminFetch<ApplicationDetail>(
     `/admin/applications/${applicationId}/members/${memberId}/soquij-manual-result`,
     {
       method: "PATCH",
-      body: JSON.stringify({ result }),
+      body: JSON.stringify({ checked }),
     }
   );
 }
