@@ -59,7 +59,7 @@ function CheckMeta({
   checkKey,
 }: {
   member: DueDiligenceMember;
-  checkKey: keyof MemberChecklistFlags;
+  checkKey: MemberChecklistTick;
 }) {
   const { t } = useAdminCopy();
 
