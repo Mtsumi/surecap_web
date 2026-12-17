@@ -155,10 +155,7 @@ export function checklistComplete(
   if (!targets.length) return false;
   return targets.every((member) => {
     const flags = flagsForMember(checklist, member.id);
-    return (
-      memberChecklistKeys(member).every((key) => flags[key]) &&
-      Boolean(flags.soquij_manual_result)
-    );
+    return memberChecklistKeys(member).every((key) => flags[key]);
   });
 }
 

@@ -697,8 +697,8 @@ export const adminMessages = {
     reviewSoquijClear: "Aucune correspondance",
     reviewSoquijPossibleMatch: "Correspondance possible",
     reviewSoquijMatchSaved: "Correspondance enregistrée au dossier",
-    reviewSoquijRequired:
-      "Choisissez le résultat après la recherche pour l'enregistrer au dossier.",
+    reviewSoquijOptional:
+      "Cette vérification est facultative. Vous pouvez enregistrer le résultat si vous avez fait la recherche.",
     reviewSoquijSaved: "Résultat SOQUIJ enregistré au dossier.",
     reviewSoquijSaving: "Enregistrement…",
     reviewCheckOpenId: "Ouvrir la pièce d'identité",
@@ -1409,8 +1409,8 @@ export const adminMessages = {
     reviewSoquijClear: "No match",
     reviewSoquijPossibleMatch: "Possible match",
     reviewSoquijMatchSaved: "Match saved to file",
-    reviewSoquijRequired:
-      "Choose the result after searching to save it to the file.",
+    reviewSoquijOptional:
+      "This check is optional. You can record the result if you completed the search.",
     reviewSoquijSaved: "SOQUIJ result saved to the file.",
     reviewSoquijSaving: "Saving…",
     reviewCheckOpenId: "Open ID document",
