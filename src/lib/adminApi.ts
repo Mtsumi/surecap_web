@@ -1,11 +1,15 @@
 import { clearAdminToken, getAdminToken } from "./adminAuth";
 import { AdminNetworkError, isAdminNetworkError } from "./adminFetchError";
 import type { MemberDocument } from "./adminDocuments";
-import type { JanitorReviewChecklist } from "./janitorChecklist";
+import type {
+  JanitorReviewChecklist,
+  SoquijManualResult,
+} from "./janitorChecklist";
 
 export type {
   JanitorReviewChecklist,
   MemberChecklistFlags,
+  SoquijManualResult,
 } from "./janitorChecklist";
 
 const API_URL =
@@ -534,6 +538,20 @@ export function requestCreditCheck(
     {
       method: "POST",
       body: JSON.stringify(checklist),
+    }
+  );
+}
+
+export function saveSoquijManualResult(
+  applicationId: number,
+  memberId: number,
+  result: SoquijManualResult
+) {
+  return adminFetch<ApplicationDetail>(
+    `/admin/applications/${applicationId}/members/${memberId}/soquij-manual-result`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ result }),
     }
   );
 }
