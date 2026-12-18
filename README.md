@@ -15,7 +15,7 @@ AI-assisted contributors: start with [`CLAUDE.md`](./CLAUDE.md) (allowed vs forb
 | Janitor review | `/review/[token]` |
 | Admin (applications, buildings, listings QR, team, account) | `/admin`, `/admin/applications`, `/admin/applications/[id]`, `/admin/buildings`, `/admin/listings`, `/admin/team`, `/admin/account` |
 | Admin auth | `/admin/login`, `/admin/forgot-password`, `/admin/reset-password` |
-| Maintenance (restricted) | `/admin/maintenance/*`, `/maintenance/visit/[token]`, `/admin/notifications` |
+| Maintenance | `/admin/maintenance/*`, `/maintenance/visit/[token]`, `/admin/notifications` |
 | Rental Insights (restricted) | `/admin/insights/*`, `/api/insights/*` |
 | Public info | `/privacy`, `/support` (`/` redirects to `/apply`) |
 
@@ -44,7 +44,7 @@ Open [http://localhost:3000/apply](http://localhost:3000/apply) or [http://local
 | `test` | `vitest run` | Unit tests (`src/**/*.test.ts`) |
 | `test:watch` | `vitest` | Watch mode |
 
-CI on PRs to `main` runs `npm ci`, `npm test`, and `npm run build` (see `.github/workflows/pr-check.yml`). A **Boundary Guard** job blocks non-`@Mtsumi` PRs that touch maintenance, insights, auth, or infra/guardrail files.
+CI on PRs to `main` runs `npm ci`, `npm test`, and `npm run build` (see `.github/workflows/pr-check.yml`). A **Boundary Guard** job blocks non-`@Mtsumi` PRs that touch insights or infra/guardrail files.
 
 ## Environment variables
 

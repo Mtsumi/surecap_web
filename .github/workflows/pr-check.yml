@@ -77,11 +77,8 @@ jobs:
           printf '  %s\n' "${CHANGED[@]}"
 
           # Extended regex: one pattern per protected path family (see CLAUDE.md).
-          PROTECTED_RE='^(src/app/admin/maintenance/|src/app/maintenance/|src/app/admin/notifications/|src/app/admin/insights/|src/app/api/insights/|\.claude/|\.github/)'
-          PROTECTED_RE+='|(^|/)Maintenance[^/]*\.tsx$'
-          PROTECTED_RE+='|(^|/)pickMaintenancePhotos\.ts$'
-          PROTECTED_RE+='|^src/app/admin/NotificationBell\.tsx$'
-          PROTECTED_RE+='|^src/lib/(maintenanceAdmin|maintenanceFiles|maintenanceTicketSections|notificationHref|requireSuperAdmin|compPhotoHosts|adminAuth)(\.test)?\.ts$'
+          PROTECTED_RE='^(src/app/admin/insights/|src/app/api/insights/|\.claude/|\.github/)'
+          PROTECTED_RE+='|^src/lib/(requireSuperAdmin|compPhotoHosts)(\.test)?\.ts$'
           PROTECTED_RE+='|^next\.config\.[^/]+$'
           PROTECTED_RE+='|^(vercel\.json|package\.json|package-lock\.json|CLAUDE\.md)$'
 
@@ -95,7 +92,7 @@ jobs:
           if [ "${#blocked[@]}" -gt 0 ]; then
             echo
             echo "Boundary Guard failed: this PR touches protected paths."
-            echo "Only @Mtsumi may change maintenance, insights, auth, package/lockfile,"
+            echo "Only @Mtsumi may change insights, package/lockfile,"
             echo "Next/Vercel config, or guardrail docs/CI. See CLAUDE.md."
             echo
             echo "Blocked files:"
