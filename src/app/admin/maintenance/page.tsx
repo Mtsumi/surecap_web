@@ -171,6 +171,11 @@ export default function MaintenanceListPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {isSuper ? (
+            <Link href="/admin/maintenance/bills" className={adminUi.btnSecondary}>
+              {t("maintenanceBillsTab")}
+            </Link>
+          ) : null}
           <Link href="/admin/maintenance/new" className={adminUi.btnPrimary}>
             {t("maintenanceNewTicket")}
           </Link>

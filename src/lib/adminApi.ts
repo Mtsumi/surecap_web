@@ -931,6 +931,66 @@ export function postMaintenanceOwnerDecision(
 
 export type MaintenanceWorker = { id: number; email: string; display_name: string | null };
 
+export type MaintenanceBillReceipt = {
+  id: number;
+  ticket_id: number;
+  ticket_title: string;
+  building_id: number;
+  building_name: string;
+  location: string;
+  worker_id: number | null;
+  worker_name: string | null;
+  worker_email: string | null;
+  amount: number;
+  currency: string;
+  vendor: string | null;
+  receipt_date: string | null;
+  uploaded_at: string;
+  filename: string;
+  content_type: string;
+  byte_size: number;
+  sheet_synced_at: string | null;
+  reviewed_at: string | null;
+  reviewed_by_id: number | null;
+};
+
+export type MaintenanceBillReceiptPage = {
+  items: MaintenanceBillReceipt[];
+  total: number;
+  limit: number;
+  offset: number;
+};
+
+export function listMaintenanceBills(params?: {
+  worker_id?: number;
+  building_id?: number;
+  reviewed?: boolean;
+  date_from?: string;
+  date_to?: string;
+  limit?: number;
+  offset?: number;
+}) {
+  const query = new URLSearchParams();
+  if (params?.worker_id != null) query.set("worker_id", String(params.worker_id));
+  if (params?.building_id != null) query.set("building_id", String(params.building_id));
+  if (params?.reviewed != null) query.set("reviewed", String(params.reviewed));
+  if (params?.date_from) query.set("date_from", params.date_from);
+  if (params?.date_to) query.set("date_to", params.date_to);
+  if (params?.limit != null) query.set("limit", String(params.limit));
+  if (params?.offset != null) query.set("offset", String(params.offset));
+  const suffix = query.toString();
+  return adminFetch<MaintenanceBillReceiptPage>(
+    `/admin/maintenance/bills${suffix ? `?${suffix}` : ""}`
+  );
+}
+
+export function setMaintenanceBillReviewed(attachmentId: number, reviewed: boolean) {
+  return adminFetch<MaintenanceBillReceipt>(
+    `/admin/maintenance/bills/${attachmentId}/review`,
+    { method: "PATCH", body: JSON.stringify({ reviewed }) }
+  );
+}
+
 export function listMaintenanceWorkers() {
   return adminFetch<MaintenanceWorker[]>("/maintenance/workers");
 }
