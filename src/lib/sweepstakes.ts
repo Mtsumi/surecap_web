@@ -149,6 +149,17 @@ export function isSweepstakesParticipant(user: AdminUser | null | undefined): bo
   return role === "property_administrator" || role === "janitor";
 }
 
+/**
+ * Organizers (super admins such as Steve and John, and the maintenance manager)
+ * also see the daily popup so they know each day's task, but they can't win and
+ * are never counted on the Sweepstakes page.
+ */
+export function isSweepstakesOrganizer(user: AdminUser | null | undefined): boolean {
+  if (!user?.active) return false;
+  if (user.is_super_admin) return true;
+  return (user.maintenance_role ?? "").trim().toLowerCase() === "maintenance_manager";
+}
+
 /** Today's date in Montreal as YYYY-MM-DD. */
 export function sweepstakesToday(now: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", {
@@ -184,6 +195,7 @@ export const sweepstakesCopy: Record<
     bonus: string;
     close: string;
     standing: (entries: number, daysLeft: number) => string;
+    organizer: string;
   }
 > = {
   fr: {
@@ -196,6 +208,8 @@ export const sweepstakesCopy: Record<
     bonus:
       "Bonus : signalez un bogue ou quelque chose de mêlant à Steve pour une participation de plus.",
     close: "C'est parti!",
+    organizer:
+      "Vous voyez ce message comme organisateur : vous n'êtes pas admissible au tirage.",
     standing: (entries, daysLeft) =>
       `Vous avez ${entries} participation${entries === 1 ? "" : "s"}. Encore ${daysLeft} jour${daysLeft === 1 ? "" : "s"} pour en gagner!`,
   },
@@ -208,6 +222,7 @@ export const sweepstakesCopy: Record<
     entry: "Do it today to earn 1 entry in the draw.",
     bonus: "Bonus: report a bug or anything confusing to Steve for one extra entry.",
     close: "Let's go!",
+    organizer: "You're seeing this as an organizer: you're not eligible for the draw.",
     standing: (entries, daysLeft) =>
       `You have ${entries} entr${entries === 1 ? "y" : "ies"}. ${daysLeft} day${daysLeft === 1 ? "" : "s"} left to earn more!`,
   },

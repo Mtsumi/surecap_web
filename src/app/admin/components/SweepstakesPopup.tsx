@@ -5,6 +5,7 @@ import type { AdminUser } from "@/lib/adminApi";
 import type { Locale } from "@/lib/i18n";
 import {
   SweepstakesTask,
+  isSweepstakesOrganizer,
   isSweepstakesParticipant,
   sweepstakesCopy,
   sweepstakesTaskFor,
@@ -47,9 +48,13 @@ export default function SweepstakesPopup({
   const [task, setTask] = useState<SweepstakesTask | null>(null);
   const [seenKey, setSeenKey] = useState<string | null>(null);
   const [standing, setStanding] = useState<{ entries: number; daysLeft: number } | null>(null);
+  const [organizer, setOrganizer] = useState(false);
 
   useEffect(() => {
-    if (!isSweepstakesParticipant(user) || !user) return;
+    if (!user) return;
+    const participant = isSweepstakesParticipant(user);
+    const isOrganizer = !participant && isSweepstakesOrganizer(user);
+    if (!participant && !isOrganizer) return;
     const today = sweepstakesToday();
     const todaysTask = sweepstakesTaskFor(today);
     if (!todaysTask) return;
@@ -57,6 +62,8 @@ export default function SweepstakesPopup({
     if (readSeen(key)) return;
     setSeenKey(key);
     setTask(todaysTask);
+    setOrganizer(isOrganizer);
+    if (isOrganizer) return;
 
     let cancelled = false;
     Promise.all([fetchAllTickets(), fetchAllApplications()])
@@ -129,15 +136,23 @@ export default function SweepstakesPopup({
               <li key={step}>{step}</li>
             ))}
           </ol>
-          <p className="mt-4 rounded-lg bg-[#fdf2f4] px-3 py-2 text-sm font-medium text-[#7a0c1f]">
-            🎟️ {copy.entry}
-          </p>
+          {organizer ? (
+            <p className="mt-4 rounded-lg bg-slate-100 px-3 py-2 text-sm font-medium text-slate-700">
+              👀 {copy.organizer}
+            </p>
+          ) : (
+            <p className="mt-4 rounded-lg bg-[#fdf2f4] px-3 py-2 text-sm font-medium text-[#7a0c1f]">
+              🎟️ {copy.entry}
+            </p>
+          )}
           {standing ? (
             <p className="mt-3 text-sm font-semibold">
               🏆 {copy.standing(standing.entries, standing.daysLeft)}
             </p>
           ) : null}
-          <p className="mt-3 text-sm text-[var(--ml-steel)]">⭐ {copy.bonus}</p>
+          {!organizer ? (
+            <p className="mt-3 text-sm text-[var(--ml-steel)]">⭐ {copy.bonus}</p>
+          ) : null}
           <button
             type="button"
             className="mt-5 w-full rounded-lg px-4 py-3 text-base font-semibold text-white"
