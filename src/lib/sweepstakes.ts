@@ -183,6 +183,7 @@ export const sweepstakesCopy: Record<
     entry: string;
     bonus: string;
     close: string;
+    standing: (entries: number, daysLeft: number) => string;
   }
 > = {
   fr: {
@@ -195,6 +196,8 @@ export const sweepstakesCopy: Record<
     bonus:
       "Bonus : signalez un bogue ou quelque chose de mêlant à Steve pour une participation de plus.",
     close: "C'est parti!",
+    standing: (entries, daysLeft) =>
+      `Vous avez ${entries} participation${entries === 1 ? "" : "s"}. Encore ${daysLeft} jour${daysLeft === 1 ? "" : "s"} pour en gagner!`,
   },
   en: {
     title: "Montreal Living Christmas Sweepstakes",
@@ -205,5 +208,7 @@ export const sweepstakesCopy: Record<
     entry: "Do it today to earn 1 entry in the draw.",
     bonus: "Bonus: report a bug or anything confusing to Steve for one extra entry.",
     close: "Let's go!",
+    standing: (entries, daysLeft) =>
+      `You have ${entries} entr${entries === 1 ? "y" : "ies"}. ${daysLeft} day${daysLeft === 1 ? "" : "s"} left to earn more!`,
   },
 };

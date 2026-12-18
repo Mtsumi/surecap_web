@@ -2,15 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useAdminLocaleContext } from "../AdminLocaleContext";
-import {
-  AdminUser,
-  ApplicationListItem,
-  MaintenanceTicket,
-  adminMe,
-  listAdminUsers,
-  listApplications,
-  listMaintenanceTickets,
-} from "@/lib/adminApi";
+import { AdminUser, adminMe, listAdminUsers } from "@/lib/adminApi";
 import { adminUi } from "@/lib/adminUi";
 import { formatAdminFetchError } from "@/lib/adminFetchError";
 import {
@@ -18,8 +10,16 @@ import {
   SWEEPSTAKES_START,
   isSweepstakesParticipant,
   sweepstakesTaskFor,
-  sweepstakesToday,
 } from "@/lib/sweepstakes";
+import {
+  SweepstakesActivity,
+  collectSweepstakesActivity,
+  countEntries,
+  earnedEntryOn,
+  fetchAllApplications,
+  fetchAllTickets,
+  sweepstakesDaysSoFar,
+} from "@/lib/sweepstakesEntries";
 
 /**
  * Super-admin log for the Christmas sweepstakes. Nothing new is stored: each
@@ -27,53 +27,15 @@ import {
  * they created. Bonus entries (bug reports) are tracked by Steve by hand.
  */
 
-const PAGE = 100;
-const MAX_PAGES = 20;
-
-function isTestText(value: string | null | undefined): boolean {
-  return /\btest\b/i.test(value ?? "");
+function activityLabel(a: SweepstakesActivity, fr: boolean): string {
+  const labels: Record<SweepstakesActivity["kind"], [string, string]> = {
+    "ticket-opened": ["Billet test ouvert", "Test ticket opened"],
+    "ticket-closed": ["Billet test fermé", "Test ticket closed"],
+    application: ["Fausse demande", "Fake application"],
+    "application-refused": ["Demande test refusée", "Test application refused"],
+  };
+  return `${labels[a.kind][fr ? 0 : 1]} #${a.recordId}`;
 }
-
-function dayOf(iso: string | null | undefined): string | null {
-  if (!iso) return null;
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? null : sweepstakesToday(date);
-}
-
-function contestDays(): string[] {
-  const days: string[] = [];
-  const last = SWEEPSTAKES_END < sweepstakesToday() ? SWEEPSTAKES_END : sweepstakesToday();
-  const cursor = new Date(`${SWEEPSTAKES_START}T12:00:00Z`);
-  for (let i = 0; i < 60; i += 1) {
-    const iso = cursor.toISOString().slice(0, 10);
-    if (iso > last) break;
-    days.push(iso);
-    cursor.setUTCDate(cursor.getUTCDate() + 1);
-  }
-  return days;
-}
-
-async function fetchAllTickets(): Promise<MaintenanceTicket[]> {
-  const out: MaintenanceTicket[] = [];
-  for (let page = 0; page < MAX_PAGES; page += 1) {
-    const batch = await listMaintenanceTickets({ limit: PAGE, offset: page * PAGE });
-    out.push(...batch);
-    if (batch.length < PAGE) break;
-  }
-  return out;
-}
-
-async function fetchAllApplications(): Promise<ApplicationListItem[]> {
-  const out: ApplicationListItem[] = [];
-  for (let page = 0; page < MAX_PAGES; page += 1) {
-    const batch = await listApplications({ limit: PAGE, offset: page * PAGE });
-    out.push(...batch.items);
-    if (out.length >= batch.total || batch.items.length < PAGE) break;
-  }
-  return out;
-}
-
-type Activity = { day: string; userId: number; taskId: string; label: string };
 
 function personName(user: AdminUser): string {
   return user.display_name?.trim() || user.email;
@@ -85,7 +47,7 @@ export default function AdminSweepstakesPage() {
 
   const [me, setMe] = useState<AdminUser | null>(null);
   const [users, setUsers] = useState<AdminUser[]>([]);
-  const [activities, setActivities] = useState<Activity[]>([]);
+  const [activities, setActivities] = useState<SweepstakesActivity[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -104,60 +66,7 @@ export default function AdminSweepstakesPage() {
         ]);
         if (cancelled) return;
         const participants = team.filter(isSweepstakesParticipant);
-        const byEmail = new Map(participants.map((u) => [u.email.toLowerCase(), u]));
-        const ids = new Set(participants.map((u) => u.id));
-        const found: Activity[] = [];
-
-        for (const ticket of tickets) {
-          if (!isTestText(ticket.title) || !ids.has(ticket.opened_by_id)) continue;
-          const opened = dayOf(ticket.created_at);
-          if (opened) {
-            found.push({
-              day: opened,
-              userId: ticket.opened_by_id,
-              taskId: "test-ticket",
-              label: `${fr ? "Billet test ouvert" : "Test ticket opened"} #${ticket.id}`,
-            });
-          }
-          if (ticket.status === "closed") {
-            const closed = dayOf(ticket.updated_at);
-            if (closed) {
-              found.push({
-                day: closed,
-                userId: ticket.opened_by_id,
-                taskId: "close-test-ticket",
-                label: `${fr ? "Billet test fermé" : "Test ticket closed"} #${ticket.id}`,
-              });
-            }
-          }
-        }
-
-        for (const app of applications) {
-          const name = `${app.given_name ?? ""} ${app.family_name ?? ""} ${app.applicant_name ?? ""}`;
-          if (!isTestText(name)) continue;
-          const owner = app.email ? byEmail.get(app.email.toLowerCase()) : undefined;
-          if (!owner) continue;
-          const created = dayOf(app.created_at);
-          if (created) {
-            found.push({
-              day: created,
-              userId: owner.id,
-              taskId: "fake-application",
-              label: `${fr ? "Fausse demande" : "Fake application"} #${app.id}`,
-            });
-          }
-          if (app.status === "rejected") {
-            const refused = dayOf(app.updated_at ?? app.rejection_email_sent_at ?? null);
-            if (refused) {
-              found.push({
-                day: refused,
-                userId: owner.id,
-                taskId: "review-application",
-                label: `${fr ? "Demande test refusée" : "Test application refused"} #${app.id}`,
-              });
-            }
-          }
-        }
+        const found = collectSweepstakesActivity(participants, tickets, applications);
 
         setUsers(participants);
         setActivities(found);
@@ -170,24 +79,15 @@ export default function AdminSweepstakesPage() {
     return () => {
       cancelled = true;
     };
-  }, [locale, fr]);
+  }, [locale]);
 
-  const days = useMemo(() => contestDays(), []);
+  const days = useMemo(() => sweepstakesDaysSoFar(), []);
 
   const totals = useMemo(() => {
     const map = new Map<number, number>();
-    for (const day of days) {
-      const task = sweepstakesTaskFor(day);
-      if (!task) continue;
-      for (const user of users) {
-        const earned = activities.some(
-          (a) => a.day === day && a.userId === user.id && a.taskId === task.id
-        );
-        if (earned) map.set(user.id, (map.get(user.id) ?? 0) + 1);
-      }
-    }
+    for (const user of users) map.set(user.id, countEntries(user.id, activities));
     return map;
-  }, [days, users, activities]);
+  }, [users, activities]);
 
   if (me && !me.is_super_admin) {
     return <p className={adminUi.empty}>{fr ? "Accès réservé." : "Not available."}</p>;
@@ -254,11 +154,11 @@ export default function AdminSweepstakesPage() {
                 <ul className="mt-2 space-y-1 text-sm">
                   {users.map((user) => {
                     const mine = activities.filter((a) => a.day === day && a.userId === user.id);
-                    const earned = Boolean(task) && mine.some((a) => a.taskId === task?.id);
+                    const earned = earnedEntryOn(day, user.id, activities);
                     return (
                       <li key={user.id}>
                         {earned ? "✅" : "⬜"} <strong>{personName(user)}</strong>
-                        {mine.length ? ` · ${mine.map((a) => a.label).join(", ")}` : ""}
+                        {mine.length ? ` · ${mine.map((a) => activityLabel(a, fr)).join(", ")}` : ""}
                       </li>
                     );
                   })}

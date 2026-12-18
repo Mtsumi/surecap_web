@@ -10,6 +10,13 @@ import {
   sweepstakesTaskFor,
   sweepstakesToday,
 } from "@/lib/sweepstakes";
+import {
+  collectSweepstakesActivity,
+  countEntries,
+  entryDaysLeft,
+  fetchAllApplications,
+  fetchAllTickets,
+} from "@/lib/sweepstakesEntries";
 
 const SEEN_KEY_PREFIX = "ml_sweepstakes_seen";
 
@@ -39,6 +46,7 @@ export default function SweepstakesPopup({
 }) {
   const [task, setTask] = useState<SweepstakesTask | null>(null);
   const [seenKey, setSeenKey] = useState<string | null>(null);
+  const [standing, setStanding] = useState<{ entries: number; daysLeft: number } | null>(null);
 
   useEffect(() => {
     if (!isSweepstakesParticipant(user) || !user) return;
@@ -49,6 +57,23 @@ export default function SweepstakesPopup({
     if (readSeen(key)) return;
     setSeenKey(key);
     setTask(todaysTask);
+
+    let cancelled = false;
+    Promise.all([fetchAllTickets(), fetchAllApplications()])
+      .then(([tickets, applications]) => {
+        if (cancelled) return;
+        const activity = collectSweepstakesActivity([user], tickets, applications);
+        setStanding({
+          entries: countEntries(user.id, activity),
+          daysLeft: entryDaysLeft(user.id, activity),
+        });
+      })
+      .catch(() => {
+        // Count is a nice-to-have; the popup still works without it.
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [user]);
 
   if (!task) return null;
@@ -107,6 +132,11 @@ export default function SweepstakesPopup({
           <p className="mt-4 rounded-lg bg-[#fdf2f4] px-3 py-2 text-sm font-medium text-[#7a0c1f]">
             🎟️ {copy.entry}
           </p>
+          {standing ? (
+            <p className="mt-3 text-sm font-semibold">
+              🏆 {copy.standing(standing.entries, standing.daysLeft)}
+            </p>
+          ) : null}
           <p className="mt-3 text-sm text-[var(--ml-steel)]">⭐ {copy.bonus}</p>
           <button
             type="button"
