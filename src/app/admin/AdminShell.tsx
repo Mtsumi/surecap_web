@@ -223,6 +223,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
           ...(user?.is_super_admin
             ? [
                 { href: "/admin/team", label: t("navTeam") },
+                { href: "/admin/renewals", label: "Lease renewals" },
                 { href: "/admin/insights", label: t("navRentalInsights") },
               ]
             : []),
