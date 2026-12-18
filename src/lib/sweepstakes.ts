@@ -201,7 +201,7 @@ export const sweepstakesCopy: Record<
   fr: {
     title: "Concours de Noël Montreal Living",
     prize:
-      "Montreal Living veut vous envoyer, vous et la personne de votre choix, au match des Canadiens de Montréal le 29 décembre, dans les rouges!",
+      "Montreal Living veut vous envoyer, vous et la personne de votre choix, au match des Canadiens de Montréal contre les Blue Jackets de Columbus le 29 décembre, dans les rouges!",
     draw: "Tirage le jour de Noël, le 25 décembre. Le gagnant sera annoncé par courriel le matin du 26.",
     today: "Votre test d'aujourd'hui",
     entry: "Faites-le aujourd'hui pour gagner 1 participation au tirage.",
@@ -216,7 +216,7 @@ export const sweepstakesCopy: Record<
   en: {
     title: "Montreal Living Christmas Sweepstakes",
     prize:
-      "Montreal Living wants to send you and a guest of your choice to the Montreal Canadiens game on December 29, in the reds!",
+      "Montreal Living wants to send you and a guest of your choice to the Montreal Canadiens vs. Columbus Blue Jackets game on December 29, in the reds!",
     draw: "Draw on Christmas Day, December 25. The winner will be announced by email the morning of the 26th.",
     today: "Your test for today",
     entry: "Do it today to earn 1 entry in the draw.",
