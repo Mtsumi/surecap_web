@@ -991,6 +991,70 @@ export function setMaintenanceBillReviewed(attachmentId: number, reviewed: boole
   );
 }
 
+export type AdminStaffBillLine = {
+  id: number;
+  building_key: string;
+  amount: number;
+};
+
+export type AdminStaffBillTransfer = {
+  id: number;
+  transfer_date: string | null;
+  amount: number;
+  description: string | null;
+};
+
+export type AdminStaffBillPerson = {
+  user_id: number;
+  display_name: string | null;
+  email: string;
+  maintenance_role: string | null;
+  sheet_url: string | null;
+  sync_result: string | null;
+  sync_error: string | null;
+  unassigned_tabs: string[];
+  last_run_at: string | null;
+  last_synced_at: string | null;
+  bill_count: number;
+  transfer_count: number;
+  totals: { bills: number; transfers: number };
+};
+
+export type AdminStaffBillsList = {
+  month: string;
+  available_months: string[];
+  people: AdminStaffBillPerson[];
+};
+
+export type AdminStaffBillDetail = AdminStaffBillPerson & {
+  month: string;
+  bills: AdminStaffBillLine[];
+  transfers: AdminStaffBillTransfer[];
+};
+
+export type AdminStaffBillSheetLink = {
+  sheet_url: string;
+  sheet_title: string;
+};
+
+export function listAdminStaffBills(month?: string) {
+  const query = month ? `?month=${encodeURIComponent(month)}` : "";
+  return adminFetch<AdminStaffBillsList>(`/admin/staff-bills${query}`);
+}
+
+export function getAdminStaffBill(userId: number, month: string) {
+  return adminFetch<AdminStaffBillDetail>(
+    `/admin/staff-bills/${userId}?month=${encodeURIComponent(month)}`
+  );
+}
+
+export function linkAdminStaffBillSheet(userId: number, spreadsheetUrl: string) {
+  return adminFetch<AdminStaffBillSheetLink>(`/admin/staff-bills/${userId}/sheet`, {
+    method: "PUT",
+    body: JSON.stringify({ spreadsheet_url: spreadsheetUrl }),
+  });
+}
+
 export function listMaintenanceWorkers() {
   return adminFetch<MaintenanceWorker[]>("/maintenance/workers");
 }

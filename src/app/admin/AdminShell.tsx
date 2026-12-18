@@ -217,6 +217,9 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
           ...(canAccessMaintenance(user)
             ? [{ href: "/admin/maintenance", label: t("navMaintenance") }]
             : []),
+          ...(user?.is_super_admin
+            ? [{ href: "/admin/staff-bills", label: t("navStaffBills") }]
+            : []),
           ...(canAccessTenantDirectory(user)
             ? [{ href: "/admin/tenants", label: t("navTenants") }]
             : []),
