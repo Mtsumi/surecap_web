@@ -1,16 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  BuildingAdmin,
-  MaintenanceBillReceipt,
-  MaintenanceWorker,
   adminMe,
   listBuildingsAdmin,
   listMaintenanceBills,
   listMaintenanceWorkers,
   setMaintenanceBillReviewed,
+} from "@/lib/adminApi";
+import type {
+  BuildingAdmin,
+  MaintenanceBillReceipt,
+  MaintenanceWorker,
 } from "@/lib/adminApi";
 import { useAdminLocaleContext } from "../../AdminLocaleContext";
 import { adminUi } from "@/lib/adminUi";
@@ -153,14 +155,26 @@ export default function MaintenanceBillsPage() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [reviewFilter, setReviewFilter] = useState<ReviewFilter>("needs_review");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [isNarrowScreen, setIsNarrowScreen] = useState(false);
   const [items, setItems] = useState<MaintenanceBillReceipt[]>([]);
   const [total, setTotal] = useState(0);
   const [offset, setOffset] = useState(0);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const closeDetailsButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 1023px)");
+    const updateNarrowScreen = () => setIsNarrowScreen(media.matches);
+    updateNarrowScreen();
+    media.addEventListener("change", updateNarrowScreen);
+    return () => media.removeEventListener("change", updateNarrowScreen);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -234,6 +248,25 @@ export default function MaintenanceBillsPage() {
     [items, selectedId]
   );
 
+  useEffect(() => {
+    if (!mobileDetailOpen || !isNarrowScreen) return;
+    const previousOverflow = document.body.style.overflow;
+    const previousFocus = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileDetailOpen(false);
+    };
+    document.body.style.overflow = "hidden";
+    closeDetailsButtonRef.current?.focus();
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+      previousFocus?.focus();
+    };
+  }, [isNarrowScreen, mobileDetailOpen]);
+
   const onReview = async (bill: MaintenanceBillReceipt) => {
     if (busyId !== null) return;
     setBusyId(bill.id);
@@ -287,7 +320,21 @@ export default function MaintenanceBillsPage() {
         </p>
       </div>
 
-      <section aria-label={t("maintenanceBillsTitle")} className="mt-5 rounded-xl border border-[var(--ml-line)] bg-white p-4">
+      <button
+        type="button"
+        className={`${adminUi.btnSecondary} mt-4`}
+        aria-expanded={filtersOpen}
+        aria-controls="maintenance-bill-filters"
+        onClick={() => setFiltersOpen((open) => !open)}
+      >
+        {filtersOpen ? t("maintenanceBillsHideFilters") : t("maintenanceBillsFilters")}
+      </button>
+      {filtersOpen ? (
+        <section
+          id="maintenance-bill-filters"
+          aria-label={t("maintenanceBillsTitle")}
+          className="mt-3 rounded-xl border border-[var(--ml-line)] bg-white p-4"
+        >
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <label className="text-sm text-[var(--ml-steel)]">
             {t("maintenanceBillsWorker")}
@@ -367,7 +414,8 @@ export default function MaintenanceBillsPage() {
             />
           </label>
         </div>
-      </section>
+        </section>
+      ) : null}
 
       {error ? <p className={`${adminUi.alertError} mt-4`}>{error}</p> : null}
       {message ? <p className={`${adminUi.alertSuccess} mt-4`}>{message}</p> : null}
@@ -385,7 +433,10 @@ export default function MaintenanceBillsPage() {
                 <li key={bill.id}>
                   <button
                     type="button"
-                    onClick={() => setSelectedId(bill.id)}
+                    onClick={() => {
+                      setSelectedId(bill.id);
+                      setMobileDetailOpen(true);
+                    }}
                     aria-pressed={selectedId === bill.id}
                     className={`w-full rounded-lg px-3 py-4 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ml-brick)] ${selectedId === bill.id ? "bg-[var(--ml-paper)]" : "hover:bg-[var(--ml-paper)]"}`}
                   >
@@ -418,6 +469,9 @@ export default function MaintenanceBillsPage() {
                         {bill.sheet_synced_at ? t("maintenanceBillsSheetSynced") : t("maintenanceBillsSheetPending")}
                       </span>
                     </span>
+                    <span className="mt-3 block text-sm font-semibold text-[var(--ml-brick)] lg:hidden">
+                      {t("maintenanceBillsOpenDetails")}
+                    </span>
                   </button>
                 </li>
               ))}
@@ -445,9 +499,41 @@ export default function MaintenanceBillsPage() {
             </div>
           </section>
 
-          <section className="min-w-0 space-y-4" aria-label={t("maintenanceBillsReceipt")}>
-            {selected ? (
-              <div className="rounded-xl border border-[var(--ml-line)] bg-white p-4">
+          {selected ? (
+            <div
+              className={
+                mobileDetailOpen
+                  ? "fixed inset-0 z-50 flex items-end bg-black/40 p-0 lg:static lg:z-auto lg:block lg:bg-transparent lg:p-0"
+                  : "hidden lg:block"
+              }
+            >
+              <button
+                type="button"
+                className="absolute inset-0 lg:hidden"
+                aria-label={t("maintenanceBillsCloseDetails")}
+                onClick={() => setMobileDetailOpen(false)}
+              />
+              <section
+                role={mobileDetailOpen && isNarrowScreen ? "dialog" : undefined}
+                aria-modal={mobileDetailOpen && isNarrowScreen ? "true" : undefined}
+                aria-labelledby="maintenance-bill-details-title"
+                className="relative max-h-[90dvh] w-full space-y-4 overflow-y-auto rounded-t-2xl bg-[var(--ml-paper)] p-4 shadow-2xl lg:max-h-none lg:w-auto lg:overflow-visible lg:rounded-none lg:bg-transparent lg:p-0 lg:shadow-none"
+                aria-label={t("maintenanceBillsReceipt")}
+              >
+                <header className="flex items-center justify-between gap-3">
+                  <h2 id="maintenance-bill-details-title" className="font-semibold text-[var(--ml-ink)]">
+                    {t("maintenanceBillsDetailsTitle")}
+                  </h2>
+                  <button
+                    type="button"
+                    ref={closeDetailsButtonRef}
+                    className={`${adminUi.btnSecondary} lg:hidden`}
+                    onClick={() => setMobileDetailOpen(false)}
+                  >
+                    {t("maintenanceBillsCloseDetails")}
+                  </button>
+                </header>
+                <div className="rounded-xl border border-[var(--ml-line)] bg-white p-4">
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
                   <div>
                     <dt className="text-xs font-semibold uppercase tracking-wide text-[var(--ml-steel)]">{t("maintenanceBillsWorkerLabel")}</dt>
@@ -502,10 +588,11 @@ export default function MaintenanceBillsPage() {
                       : t("maintenanceBillsReview")}
                 </button>
                 <p className="mt-2 text-xs text-[var(--ml-steel)]">{t("maintenanceBillsPaymentStatusNote")}</p>
-              </div>
-            ) : null}
-            <BillReceiptPreview bill={selected} locale={locale} t={t} />
-          </section>
+                </div>
+                <BillReceiptPreview bill={selected} locale={locale} t={t} />
+              </section>
+            </div>
+          ) : null}
         </div>
       )}
     </div>
