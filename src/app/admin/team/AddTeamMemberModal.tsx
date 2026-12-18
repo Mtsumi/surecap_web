@@ -6,13 +6,12 @@ import type { AdminMessageKey } from "@/lib/adminI18n";
 import { adminUi } from "@/lib/adminUi";
 import { formatAdminFetchError } from "@/lib/adminFetchError";
 import type { Locale } from "@/lib/i18n";
-import { BuildingsChecklist, RoleAccessPicker, TeamModalShell } from "./TeamShared";
+import { BuildingsChecklist, RoleAccessPicker, TeamModalShell, ExtraAccessFields } from "./TeamShared";
 import {
   accessNeedsBuildings,
   accessToApiFields,
   generateTempPassword,
-  type TeamAccessValue,
-} from "./teamHelpers";
+  type TeamAccessValue, accessAllowsExtraRoles, parseLoginEmails } from "./teamHelpers";
 
 export function AddTeamMemberModal({
   buildings,
@@ -33,6 +32,8 @@ export function AddTeamMemberModal({
   const [showPassword, setShowPassword] = useState(false);
   const [access, setAccess] = useState<TeamAccessValue>("apps_only");
   const [buildingIds, setBuildingIds] = useState<number[]>([]);
+  const [extraRoles, setExtraRoles] = useState<string[]>([]);
+  const [loginEmailsText, setLoginEmailsText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<{
@@ -48,13 +49,21 @@ export function AddTeamMemberModal({
     setError(null);
     try {
       const fields = accessToApiFields(access);
+      const effectiveExtras = accessAllowsExtraRoles(access)
+        ? extraRoles.filter((r) => r !== fields.maintenance_role)
+        : [];
+      const loginEmails = parseLoginEmails(loginEmailsText);
       await createAdminUser({
         email: email.trim(),
         password,
         display_name: displayName.trim() || null,
         is_super_admin: fields.is_super_admin,
         maintenance_role: fields.maintenance_role,
-        janitor_building_ids: accessNeedsBuildings(access) ? buildingIds : null,
+        janitor_building_ids: accessNeedsBuildings(access, effectiveExtras)
+          ? buildingIds
+          : null,
+        extra_maintenance_roles: effectiveExtras.length ? effectiveExtras : null,
+        login_emails: loginEmails.length ? loginEmails : null,
       });
       setSuccess({ email: email.trim(), password });
       try {
@@ -245,14 +254,27 @@ export function AddTeamMemberModal({
           value={access}
           onChange={(v) => {
             setAccess(v);
-            if (!accessNeedsBuildings(v)) setBuildingIds([]);
+            if (!accessNeedsBuildings(v, extraRoles)) setBuildingIds([]);
           }}
           disabled={busy}
           t={t}
           locale={locale}
         />
 
-        {accessNeedsBuildings(access) ? (
+        {accessAllowsExtraRoles(access) ? (
+          <ExtraAccessFields
+            mainRole={access}
+            extraRoles={extraRoles}
+            onExtraRolesChange={setExtraRoles}
+            loginEmailsText={loginEmailsText}
+            onLoginEmailsTextChange={setLoginEmailsText}
+            disabled={busy}
+            t={t}
+            locale={locale}
+          />
+        ) : null}
+
+        {accessNeedsBuildings(access, extraRoles) ? (
           <BuildingsChecklist
             buildings={buildings}
             selectedIds={buildingIds}

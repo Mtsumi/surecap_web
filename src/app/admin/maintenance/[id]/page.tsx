@@ -28,8 +28,7 @@ import {
   maintenanceStatusClass,
   maintenanceStatusLabel,
   maintenanceWorkerPickerLabel,
-  maintenanceWorkerDisplayName,
-} from "@/lib/maintenanceAdmin";
+  maintenanceWorkerDisplayName, hasAnyRole } from "@/lib/maintenanceAdmin";
 import MaintenanceAttachmentThumb from "../MaintenanceAttachmentThumb";
 import MaintenancePhotoInputs from "../MaintenancePhotoInputs";
 
@@ -98,17 +97,17 @@ export default function MaintenanceDetailPage() {
         setTicket(data);
         setViewerId(user.id);
         setIsSuper(user.is_super_admin);
-        const assign =
-          user.is_super_admin || user.maintenance_role === "maintenance_manager";
-        const close =
-          user.is_super_admin || user.maintenance_role === "maintenance_manager";
+        const isMm = hasAnyRole(user, ["maintenance_manager"]);
+        const assign = user.is_super_admin || isMm;
+        const close = user.is_super_admin || isMm;
         const viewContact =
           Boolean(data.unit_id) &&
           (user.is_super_admin ||
-            user.maintenance_role === "maintenance_manager" ||
-            user.maintenance_role === "assistant_property_manager" ||
-            user.maintenance_role === "property_administrator" ||
-            user.maintenance_role === "janitor" ||
+            hasAnyRole(user, [
+              "maintenance_manager",
+              "assistant_property_manager",
+              "property_administrator",
+            ]) ||
             data.assigned_worker_id === user.id);
         setCanAssign(assign);
         setCanClose(close);

@@ -27,6 +27,9 @@ export type AdminUser = {
   must_change_password: boolean;
   maintenance_role: string | null;
   janitor_building_ids: number[] | null;
+  /** #323: extra roles (permissions are the union) and extra login emails. */
+  extra_maintenance_roles?: string[] | null;
+  login_emails?: string[] | null;
   created_at: string;
   updated_at: string;
 };
@@ -668,6 +671,8 @@ export function createAdminUser(data: {
   is_super_admin?: boolean;
   maintenance_role?: string | null;
   janitor_building_ids?: number[] | null;
+  extra_maintenance_roles?: string[] | null;
+  login_emails?: string[] | null;
 }) {
   return adminFetch<AdminUser>("/admin/users", {
     method: "POST",
@@ -684,6 +689,8 @@ export function updateAdminUser(
     is_super_admin: boolean;
     maintenance_role: string | null;
     janitor_building_ids: number[] | null;
+    extra_maintenance_roles: string[] | null;
+    login_emails: string[] | null;
   }>
 ) {
   return adminFetch<AdminUser>(`/admin/users/${id}`, {

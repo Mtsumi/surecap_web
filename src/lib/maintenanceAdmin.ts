@@ -51,10 +51,40 @@ export const MAINTENANCE_CATEGORY_GROUPS: {
 
 export const DEFAULT_MAINTENANCE_CATEGORY: MaintenanceCategory = "plumbing";
 
+type RoleHolder = Pick<AdminUser, "maintenance_role"> & {
+  extra_maintenance_roles?: string[] | null;
+};
+
+const BUILDING_ROLES = new Set(["property_administrator", "janitor"]);
+const APPLICATION_ROLES = new Set([
+  "assistant_property_manager",
+  "property_administrator",
+  "janitor",
+]);
+
+/**
+ * All of a person's roles (#323): main role first, then extra roles.
+ * Permissions are the union — a page is allowed if ANY role allows it.
+ */
+export function userRoles(user: RoleHolder | null | undefined): string[] {
+  if (!user) return [];
+  const out: string[] = [];
+  for (const raw of [user.maintenance_role, ...(user.extra_maintenance_roles ?? [])]) {
+    const role = (raw ?? "").trim().toLowerCase();
+    const normalized = role === "janitor" ? "property_administrator" : role;
+    if (normalized && !out.includes(normalized)) out.push(normalized);
+  }
+  return out;
+}
+
+export function hasAnyRole(user: RoleHolder | null | undefined, roles: string[]): boolean {
+  return userRoles(user).some((r) => roles.includes(r));
+}
+
 export function canAccessMaintenance(user: AdminUser | null | undefined): boolean {
   if (!user?.active) return false;
   if (user.is_super_admin) return true;
-  return Boolean(user.maintenance_role);
+  return userRoles(user).length > 0;
 }
 
 /** Keep the Tenants navigation aligned with the API's role gate. */
@@ -62,36 +92,26 @@ export function canAccessTenantDirectory(
   user: AdminUser | null | undefined
 ): boolean {
   if (!user?.active) return false;
-  if (user.is_super_admin || !user.maintenance_role) return true;
-  return [
+  const roles = userRoles(user);
+  if (user.is_super_admin || roles.length === 0) return true;
+  return hasAnyRole(user, [
     "assistant_property_manager",
     "maintenance_manager",
     "property_administrator",
-    "janitor",
-  ].includes(user.maintenance_role);
+  ]);
 }
 
 /**
  * Applications console (Steve Nov 2026):
  * APM + PA (building-scoped) + classic/super admin — not staff / MM / worker.
+ * With several roles, any APM/PA role grants access.
  */
 export function canAccessApplications(user: AdminUser | null | undefined): boolean {
   if (!user?.active) return false;
   if (user.is_super_admin) return true;
-  const role = user.maintenance_role;
-  if (!role) return true;
-  if (
-    role === "staff" ||
-    role === "maintenance_manager" ||
-    role === "worker"
-  ) {
-    return false;
-  }
-  return (
-    role === "assistant_property_manager" ||
-    role === "property_administrator" ||
-    role === "janitor"
-  );
+  const roles = userRoles(user);
+  if (roles.length === 0) return true;
+  return roles.some((r) => APPLICATION_ROLES.has(r));
 }
 
 /** Post-login / index landing — never send staff/MM/worker to Applications. */
@@ -107,7 +127,7 @@ export function adminHomePath(user: AdminUser | null | undefined): string {
 export function isMaintenanceOnlyUser(user: AdminUser | null | undefined): boolean {
   if (!user?.active) return false;
   if (user.is_super_admin) return false;
-  if (!user.maintenance_role) return false;
+  if (userRoles(user).length === 0) return false;
   return !canAccessApplications(user);
 }
 
@@ -119,12 +139,7 @@ export function isApplicationsPlusMaintenanceNav(
   user: AdminUser | null | undefined
 ): boolean {
   if (!user?.active || user.is_super_admin) return false;
-  const role = user.maintenance_role;
-  return (
-    role === "assistant_property_manager" ||
-    role === "property_administrator" ||
-    role === "janitor"
-  );
+  return userRoles(user).some((r) => APPLICATION_ROLES.has(r));
 }
 
 /** ``null`` = unrestricted; otherwise PA building ids for Applications filters. */
@@ -132,23 +147,21 @@ export function applicationsBuildingScope(
   user: AdminUser | null | undefined
 ): number[] | null {
   if (!user || user.is_super_admin) return null;
-  const role = user.maintenance_role;
-  if (
-    role === "property_administrator" ||
-    role === "janitor"
-  ) {
+  const roles = userRoles(user);
+  if (roles.includes("assistant_property_manager")) return null;
+  if (roles.includes("property_administrator")) {
     return user.janitor_building_ids ?? [];
   }
   return null;
 }
 
+/** Building-limited only when EVERY role is a building role (union of roles). */
 export function buildingsForMaintenanceUser<T extends { id: number }>(
   user: AdminUser | null | undefined,
   buildings: T[]
 ): T[] {
-  const scoped =
-    user?.maintenance_role === "property_administrator" ||
-    user?.maintenance_role === "janitor";
+  const roles = userRoles(user);
+  const scoped = roles.length > 0 && roles.every((r) => BUILDING_ROLES.has(r));
   if (!user || user.is_super_admin || !scoped) {
     return buildings;
   }

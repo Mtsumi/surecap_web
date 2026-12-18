@@ -9,6 +9,7 @@ import {
   canAccessMaintenance,
   isApplicationsPlusMaintenanceNav,
   isMaintenanceOnlyUser,
+  userRoles,
 } from "./maintenanceAdmin";
 
 const baseUser = (over: Partial<AdminUser>): AdminUser => ({
@@ -116,5 +117,36 @@ describe("maintenanceAdmin access", () => {
     expect(
       applicationsBuildingScope(baseUser({ maintenance_role: "assistant_property_manager" }))
     ).toBeNull();
+  });
+});
+
+describe("multiple roles per person (#323)", () => {
+  it("lists main role first and normalizes janitor", () => {
+    expect(
+      userRoles(baseUser({ maintenance_role: "worker", extra_maintenance_roles: ["janitor", "worker"] }))
+    ).toEqual(["worker", "property_administrator"]);
+  });
+
+  it("worker + building administrator gets Applications, scoped to buildings", () => {
+    const user = baseUser({
+      maintenance_role: "worker",
+      extra_maintenance_roles: ["property_administrator"],
+      janitor_building_ids: [3],
+    });
+    expect(canAccessApplications(user)).toBe(true);
+    expect(isMaintenanceOnlyUser(user)).toBe(false);
+    expect(applicationsBuildingScope(user)).toEqual([3]);
+    // Worker role is not building-limited, so maintenance pickers show every building.
+    const buildings = [{ id: 1 }, { id: 3 }];
+    expect(buildingsForMaintenanceUser(user, buildings)).toEqual(buildings);
+  });
+
+  it("APM + building administrator is unrestricted for Applications", () => {
+    const user = baseUser({
+      maintenance_role: "assistant_property_manager",
+      extra_maintenance_roles: ["property_administrator"],
+      janitor_building_ids: [9],
+    });
+    expect(applicationsBuildingScope(user)).toBeNull();
   });
 });
