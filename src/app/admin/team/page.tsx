@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import {
   AdminUser,
   BuildingAdmin,
+  adminMe,
   listAdminUsers,
   listBuildingsAdmin,
 } from "@/lib/adminApi";
@@ -18,6 +19,7 @@ import { TeamDirectory } from "./TeamDirectory";
 export default function TeamPage() {
   const { t, locale } = useAdminLocaleContext();
   const [users, setUsers] = useState<AdminUser[]>([]);
+  const [currentUserId, setCurrentUserId] = useState<number | null>(null);
   const [buildings, setBuildings] = useState<BuildingAdmin[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
@@ -25,9 +27,14 @@ export default function TeamPage() {
   const [deactivateUser, setDeactivateUser] = useState<AdminUser | null>(null);
 
   const load = async () => {
-    const [u, b] = await Promise.all([listAdminUsers(), listBuildingsAdmin()]);
+    const [u, b, me] = await Promise.all([
+      listAdminUsers(),
+      listBuildingsAdmin(),
+      adminMe().catch(() => null),
+    ]);
     setUsers(u);
     setBuildings(b);
+    setCurrentUserId(me?.id ?? null);
   };
 
   useEffect(() => {
@@ -84,6 +91,7 @@ export default function TeamPage() {
       {editUser ? (
         <EditTeamMemberModal
           user={editUser}
+          currentUserId={currentUserId}
           buildings={buildings}
           t={t}
           locale={locale}

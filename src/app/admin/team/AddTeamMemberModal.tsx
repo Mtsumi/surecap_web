@@ -6,7 +6,16 @@ import type { AdminMessageKey } from "@/lib/adminI18n";
 import { adminUi } from "@/lib/adminUi";
 import { formatAdminFetchError } from "@/lib/adminFetchError";
 import type { Locale } from "@/lib/i18n";
-import { BuildingsChecklist, RoleAccessPicker, TeamModalShell, ExtraAccessFields } from "./TeamShared";
+import {
+  AgentFields,
+  agentPayload,
+  BuildingsChecklist,
+  EMPTY_AGENT_FORM,
+  ExtraAccessFields,
+  RoleAccessPicker,
+  TeamModalShell,
+  type AgentFormState,
+} from "./TeamShared";
 import {
   accessNeedsBuildings,
   accessToApiFields,
@@ -34,6 +43,7 @@ export function AddTeamMemberModal({
   const [buildingIds, setBuildingIds] = useState<number[]>([]);
   const [extraRoles, setExtraRoles] = useState<string[]>([]);
   const [loginEmailsText, setLoginEmailsText] = useState("");
+  const [agent, setAgent] = useState<AgentFormState>(EMPTY_AGENT_FORM);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<{
@@ -64,6 +74,7 @@ export function AddTeamMemberModal({
           : null,
         extra_maintenance_roles: effectiveExtras.length ? effectiveExtras : null,
         login_emails: loginEmails.length ? loginEmails : null,
+        ...(access === "rental_agent" ? agentPayload(agent) : {}),
       });
       setSuccess({ email: email.trim(), password });
       try {
@@ -272,6 +283,10 @@ export function AddTeamMemberModal({
             t={t}
             locale={locale}
           />
+        ) : null}
+
+        {access === "rental_agent" ? (
+          <AgentFields value={agent} onChange={setAgent} disabled={busy} t={t} />
         ) : null}
 
         {accessNeedsBuildings(access, extraRoles) ? (
