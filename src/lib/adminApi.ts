@@ -32,6 +32,36 @@ export type AdminUser = {
   login_emails?: string[] | null;
   created_at: string;
   updated_at: string;
+  /** Rental agent profile (maintenance_role "rental_agent"). */
+  agent_agency?: string | null;
+  agent_phone?: string | null;
+  agent_app_access?: boolean;
+  agent_access_expires_on?: string | null;
+  agent_door_code_set_at?: string | null;
+  agent_door_code_renew_by?: string | null;
+  agent_door_code_expired?: boolean;
+  /** Only on the Team list (super admins). */
+  agent_door_code?: string | null;
+};
+
+/** Agent fields sent on Team create / edit. */
+export type AgentProfileInput = {
+  agent_agency?: string | null;
+  agent_phone?: string | null;
+  agent_app_access?: boolean;
+  agent_access_expires_on?: string | null;
+  agent_door_code?: string | null;
+};
+
+/** One logged change to a team member's role or access. */
+export type AdminUserRoleChange = {
+  id: number;
+  user_id: number;
+  changed_by_id: number | null;
+  changed_by_email: string | null;
+  changed_at: string;
+  old_value: Record<string, unknown> | null;
+  new_value: Record<string, unknown> | null;
 };
 
 export type AdminLoginResponse = {
@@ -673,7 +703,7 @@ export function createAdminUser(data: {
   janitor_building_ids?: number[] | null;
   extra_maintenance_roles?: string[] | null;
   login_emails?: string[] | null;
-}) {
+} & AgentProfileInput) {
   return adminFetch<AdminUser>("/admin/users", {
     method: "POST",
     body: JSON.stringify(data),
@@ -691,12 +721,17 @@ export function updateAdminUser(
     janitor_building_ids: number[] | null;
     extra_maintenance_roles: string[] | null;
     login_emails: string[] | null;
-  }>
+  }> &
+    AgentProfileInput
 ) {
   return adminFetch<AdminUser>(`/admin/users/${id}`, {
     method: "PATCH",
     body: JSON.stringify(data),
   });
+}
+
+export function listAdminUserRoleChanges(id: number) {
+  return adminFetch<AdminUserRoleChange[]>(`/admin/users/${id}/role-changes`);
 }
 
 export type MaintenanceAttachment = {

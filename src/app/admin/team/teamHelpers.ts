@@ -8,7 +8,8 @@ export type TeamRoleFilter =
   | "super"
   | "property"
   | "maintenance"
-  | "workers";
+  | "workers"
+  | "agents";
 
 /** Access choice encoded for create/edit forms (maps to is_super_admin + maintenance_role). */
 export type TeamAccessValue =
@@ -18,6 +19,7 @@ export type TeamAccessValue =
   | "maintenance_manager"
   | "worker"
   | "staff"
+  | "rental_agent"
   | "apps_only";
 
 export type TeamAccessOption = {
@@ -53,6 +55,10 @@ export const TEAM_ACCESS_OPTIONS: TeamAccessOption[] = [
     value: "staff",
     titleKey: "teamRoleLabelStaff",
     descKey: "teamRoleDescStaff",
+  },
+  {
+    value: "rental_agent",
+    descKey: "teamRoleDescAgent",
   },
   {
     value: "apps_only",
@@ -98,6 +104,7 @@ export function accessFromUser(user: AdminUser): TeamAccessValue {
   if (role === "maintenance_manager") return "maintenance_manager";
   if (role === "worker") return "worker";
   if (role === "staff") return "staff";
+  if (role === "rental_agent") return "rental_agent";
   return "apps_only";
 }
 
@@ -119,7 +126,11 @@ export function accessNeedsBuildings(
   access: TeamAccessValue,
   extraRoles: string[] = []
 ): boolean {
-  return access === "property_administrator" || extraRoles.includes("property_administrator");
+  return (
+    access === "property_administrator" ||
+    access === "rental_agent" ||
+    extraRoles.includes("property_administrator")
+  );
 }
 
 /** Roles that can be added on top of the main role (#323). */
@@ -132,7 +143,7 @@ export const EXTRA_ROLE_OPTIONS = [
 
 /** Extra roles only make sense on top of a maintenance main role. */
 export function accessAllowsExtraRoles(access: TeamAccessValue): boolean {
-  return access !== "super_admin" && access !== "apps_only";
+  return access !== "super_admin" && access !== "apps_only" && access !== "rental_agent";
 }
 
 export function extraRolesFromUser(user: AdminUser): string[] {
@@ -173,6 +184,9 @@ export function matchesTeamFilter(
   }
   if (filter === "workers") {
     return !user.is_super_admin && role === "worker";
+  }
+  if (filter === "agents") {
+    return !user.is_super_admin && role === "rental_agent";
   }
   return true;
 }
@@ -226,5 +240,44 @@ export function teamRoleBadgeClass(user: AdminUser): string {
   if (role === "staff") {
     return "bg-[var(--ml-paper)] text-[var(--ml-steel)]";
   }
+  if (role === "rental_agent") {
+    return "bg-[#fdeee6] text-[#8a3b12]";
+  }
   return "bg-[#eef2f6] text-[var(--ml-ink)]";
+}
+
+/** Door code status for the Team list: none, valid until a date, or expired. */
+export function doorCodeStatus(
+  user: AdminUser
+): { kind: "none" } | { kind: "valid"; renewBy: string } | { kind: "expired" } {
+  if (!user.agent_door_code_set_at && !user.agent_door_code_renew_by) return { kind: "none" };
+  if (user.agent_door_code_expired) return { kind: "expired" };
+  return { kind: "valid", renewBy: user.agent_door_code_renew_by ?? "" };
+}
+
+/** Plain-language summary of one logged role/access change. */
+export function describeRoleSnapshot(
+  value: Record<string, unknown> | null,
+  locale: Locale,
+  t: (key: AdminMessageKey) => string
+): string {
+  if (!value) return "—";
+  const parts: string[] = [];
+  if (value.is_super_admin === true) parts.push(t("teamSuperAdmin"));
+  const role = typeof value.maintenance_role === "string" ? value.maintenance_role : null;
+  if (role) parts.push(maintenanceRoleLabel(role, locale));
+  const extras = Array.isArray(value.extra_maintenance_roles)
+    ? (value.extra_maintenance_roles as unknown[]).filter((r): r is string => typeof r === "string")
+    : [];
+  for (const r of extras) parts.push(maintenanceRoleLabel(r, locale));
+  if (!parts.length) parts.push(t("teamRoleLabelAppsOnly"));
+  const buildings = Array.isArray(value.janitor_building_ids)
+    ? (value.janitor_building_ids as unknown[]).length
+    : 0;
+  if (buildings) parts.push(`${buildings} ${t("teamHistoryBuildings")}`);
+  if (value.active === false) parts.push(t("teamInactive"));
+  if (role === "rental_agent" && value.agent_app_access === false) {
+    parts.push(t("teamAgentAccessOff"));
+  }
+  return parts.join(" · ");
 }

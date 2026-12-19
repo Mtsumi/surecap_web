@@ -81,9 +81,15 @@ export function hasAnyRole(user: RoleHolder | null | undefined, roles: string[])
   return userRoles(user).some((r) => roles.includes(r));
 }
 
+/** Outside rental agents: no staff pages (the API refuses them too). */
+export function isRentalAgent(user: RoleHolder | null | undefined): boolean {
+  return userRoles(user).includes("rental_agent");
+}
+
 export function canAccessMaintenance(user: AdminUser | null | undefined): boolean {
   if (!user?.active) return false;
   if (user.is_super_admin) return true;
+  if (isRentalAgent(user)) return false;
   return userRoles(user).length > 0;
 }
 
@@ -94,6 +100,7 @@ export function canAccessTenantDirectory(
   if (!user?.active) return false;
   const roles = userRoles(user);
   if (user.is_super_admin || roles.length === 0) return true;
+  if (isRentalAgent(user)) return false;
   return hasAnyRole(user, [
     "assistant_property_manager",
     "maintenance_manager",
@@ -234,6 +241,7 @@ const ROLE_LABEL_FR: Record<string, string> = {
   janitor: "Administrateur de propriété",
   maintenance_manager: "Gestionnaire entretien",
   worker: "Technicien",
+  rental_agent: "Agent de location",
 };
 
 const ROLE_LABEL_EN: Record<string, string> = {
@@ -243,6 +251,7 @@ const ROLE_LABEL_EN: Record<string, string> = {
   janitor: "Property administrator",
   maintenance_manager: "Maintenance manager",
   worker: "Worker",
+  rental_agent: "Rental agent",
 };
 
 export function roleNeedsBuildings(role: string | null | undefined): boolean {

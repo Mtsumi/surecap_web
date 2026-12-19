@@ -8,6 +8,7 @@ import type { AdminMessageKey } from "@/lib/adminI18n";
 import { adminUi } from "@/lib/adminUi";
 import type { Locale } from "@/lib/i18n";
 import {
+  doorCodeStatus,
   matchesTeamFilter,
   matchesTeamSearch,
   teamMemberDisplayName,
@@ -22,6 +23,7 @@ const FILTERS: { id: TeamRoleFilter; labelKey: AdminMessageKey }[] = [
   { id: "property", labelKey: "teamFilterProperty" },
   { id: "maintenance", labelKey: "teamFilterMaintenance" },
   { id: "workers", labelKey: "teamFilterWorkers" },
+  { id: "agents", labelKey: "teamFilterAgents" },
 ];
 
 export function TeamDirectory({
@@ -92,9 +94,11 @@ export function TeamDirectory({
         <ul className={`${adminUi.list} space-y-3`}>
           {filtered.map((user) => {
             const buildingIds = user.janitor_building_ids ?? [];
+            const isAgent = user.maintenance_role === "rental_agent";
             const showBuildings =
-              userRoles(user).includes("property_administrator") &&
+              (isAgent || userRoles(user).includes("property_administrator")) &&
               buildingIds.length > 0;
+            const code = isAgent ? doorCodeStatus(user) : null;
 
             return (
               <li
@@ -120,6 +124,25 @@ export function TeamDirectory({
                   <p className="break-all text-sm text-[var(--ml-steel)]">
                     {user.email}
                   </p>
+                  {isAgent ? (
+                    <p className="text-sm text-[var(--ml-steel)]">
+                      {[user.agent_agency, user.agent_phone].filter(Boolean).join(" · ")}
+                      {user.agent_app_access === false ? ` · ${t("teamAgentAccessOff")}` : ""}
+                    </p>
+                  ) : null}
+                  {code?.kind === "expired" ? (
+                    <span className="inline-flex rounded-md bg-[#fbe4e4] px-2 py-0.5 text-xs font-semibold text-[#9b1c1c]">
+                      {t("teamAgentDoorCodeExpiredShort")}
+                    </span>
+                  ) : code?.kind === "valid" ? (
+                    <span className="inline-flex rounded-md bg-[var(--ml-paper)] px-2 py-0.5 text-xs text-[var(--ml-steel)]">
+                      {t("teamAgentDoorCodeRenewBy")} {code.renewBy}
+                    </span>
+                  ) : code?.kind === "none" ? (
+                    <span className="inline-flex rounded-md bg-[var(--ml-paper)] px-2 py-0.5 text-xs text-[var(--ml-steel)]">
+                      {t("teamAgentNoDoorCode")}
+                    </span>
+                  ) : null}
                   {showBuildings ? (
                     <div className="flex flex-wrap gap-1.5">
                       {buildingIds.map((id) => (
