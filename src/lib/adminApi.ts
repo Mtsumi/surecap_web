@@ -1246,6 +1246,7 @@ export type AgentUnitStatus = {
   rent: number | null;
   status: UnitStatus;
   overridden: boolean;
+  key_instructions: string | null;
 };
 
 export type UnitStatusOverrideReason =
