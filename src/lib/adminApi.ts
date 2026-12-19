@@ -32,6 +32,36 @@ export type AdminUser = {
   login_emails?: string[] | null;
   created_at: string;
   updated_at: string;
+  /** Rental agent profile (maintenance_role "rental_agent"). */
+  agent_agency?: string | null;
+  agent_phone?: string | null;
+  agent_app_access?: boolean;
+  agent_access_expires_on?: string | null;
+  agent_door_code_set_at?: string | null;
+  agent_door_code_renew_by?: string | null;
+  agent_door_code_expired?: boolean;
+  /** Only on the Team list (super admins). */
+  agent_door_code?: string | null;
+};
+
+/** Agent fields sent on Team create / edit. */
+export type AgentProfileInput = {
+  agent_agency?: string | null;
+  agent_phone?: string | null;
+  agent_app_access?: boolean;
+  agent_access_expires_on?: string | null;
+  agent_door_code?: string | null;
+};
+
+/** One logged change to a team member's role or access. */
+export type AdminUserRoleChange = {
+  id: number;
+  user_id: number;
+  changed_by_id: number | null;
+  changed_by_email: string | null;
+  changed_at: string;
+  old_value: Record<string, unknown> | null;
+  new_value: Record<string, unknown> | null;
 };
 
 export type AdminLoginResponse = {
@@ -250,6 +280,7 @@ export type BuildingAdmin = {
   dropbox_area?: string | null;
   vericlock_job_guid?: string | null;
   vericlock_route_job_guid?: string | null;
+  key_instructions?: string | null;
 };
 
 export type UnitPhotoAdmin = {
@@ -673,7 +704,7 @@ export function createAdminUser(data: {
   janitor_building_ids?: number[] | null;
   extra_maintenance_roles?: string[] | null;
   login_emails?: string[] | null;
-}) {
+} & AgentProfileInput) {
   return adminFetch<AdminUser>("/admin/users", {
     method: "POST",
     body: JSON.stringify(data),
@@ -691,12 +722,17 @@ export function updateAdminUser(
     janitor_building_ids: number[] | null;
     extra_maintenance_roles: string[] | null;
     login_emails: string[] | null;
-  }>
+  }> &
+    AgentProfileInput
 ) {
   return adminFetch<AdminUser>(`/admin/users/${id}`, {
     method: "PATCH",
     body: JSON.stringify(data),
   });
+}
+
+export function listAdminUserRoleChanges(id: number) {
+  return adminFetch<AdminUserRoleChange[]>(`/admin/users/${id}/role-changes`);
 }
 
 export type MaintenanceAttachment = {
@@ -1198,5 +1234,53 @@ export function putMaintenanceNotifySettings(emails: string[]) {
   return adminFetch<MaintenanceNotifySettings>("/admin/maintenance/notify-settings", {
     method: "PUT",
     body: JSON.stringify({ emails }),
+  });
+}
+
+export type UnitStatus = "vacant" | "occupied";
+
+export type AgentUnitStatus = {
+  unit_id: number;
+  building_id: number;
+  building_name: string;
+  unit_number: string;
+  rent: number | null;
+  status: UnitStatus;
+  overridden: boolean;
+  key_instructions: string | null;
+};
+
+export type UnitStatusOverrideReason =
+  | "tenant_left_early"
+  | "new_tenant_moved_in"
+  | "report_error"
+  | "other";
+
+export function listAgentUnitStatus() {
+  return adminFetch<AgentUnitStatus[]>("/admin/agent/unit-status");
+}
+
+export function setUnitStatusOverride(
+  unitId: number,
+  body: {
+    status: UnitStatus;
+    reason: UnitStatusOverrideReason;
+    confirm_left_and_returned_keys: boolean;
+  },
+) {
+  return adminFetch<AgentUnitStatus>(`/admin/units/${unitId}/status`, {
+    method: "PUT",
+    body: JSON.stringify(body),
+  });
+}
+
+export function clearUnitStatusOverride(unitId: number) {
+  return adminFetch<null>(`/admin/units/${unitId}/status`, { method: "DELETE" });
+}
+
+export function setBuildingKeyInstructions(buildingId: number, keyInstructions: string | null) {
+  return adminFetch<null>(`/admin/buildings/${buildingId}/key-instructions`, {
+    method: "PUT",
+    body: JSON.stringify({ key_instructions: keyInstructions }),
   });
 }

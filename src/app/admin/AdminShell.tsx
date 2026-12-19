@@ -189,7 +189,9 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     external?: boolean;
   }[] = maintenanceOnly
     ? [
-        { href: "/admin/maintenance", label: t("navMaintenance") },
+        ...(canAccessMaintenance(user)
+          ? [{ href: "/admin/maintenance", label: t("navMaintenance") }]
+          : []),
         ...(canAccessTenantDirectory(user)
           ? [{ href: "/admin/tenants", label: t("navTenants") }]
           : []),
