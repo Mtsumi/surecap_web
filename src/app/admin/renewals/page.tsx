@@ -3,6 +3,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { getAdminToken } from "@/lib/adminAuth";
 import { formatRenewalMoney, formatRenewalValue } from "@/lib/renewalDisplay";
+import {
+  tenantLabel,
+  uniqueRenewalStatuses,
+  visibleRenewals,
+  type RenewalSort,
+} from "@/lib/renewalList";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -33,15 +39,38 @@ type Renewal = {
   notes: string | null;
 };
 
+const SORT_OPTIONS: { value: RenewalSort; label: string }[] = [
+  { value: "unit", label: "Building / unit" },
+  { value: "lease_end", label: "Lease end" },
+  { value: "days_left", label: "Days left" },
+  { value: "status", label: "Status" },
+];
+
 export default function RenewalsPage() {
   const [rows, setRows] = useState<Renewal[]>([]);
-  const [selected, setSelected] = useState<Renewal | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
   const [building, setBuilding] = useState("");
+  const [status, setStatus] = useState("");
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<RenewalSort>("unit");
   const [error, setError] = useState("");
   const buildings = useMemo(
     () => Array.from(new Map(rows.map((r) => [r.building_id, r.building_name])).entries()),
     [rows]
   );
+  const statuses = useMemo(() => uniqueRenewalStatuses(rows), [rows]);
+  const visible = useMemo(
+    () =>
+      visibleRenewals(rows, {
+        buildingId: building,
+        status,
+        query,
+        sort,
+      }),
+    [rows, building, status, query, sort]
+  );
+  const selectedIndex = visible.findIndex((row) => row.id === selectedId);
+  const selected = selectedIndex >= 0 ? visible[selectedIndex] : null;
 
   async function load() {
     try {
@@ -59,7 +88,11 @@ export default function RenewalsPage() {
     void load();
   }, []);
 
-  const visible = rows.filter((r) => !building || String(r.building_id) === building);
+  useEffect(() => {
+    if (selectedId != null && !visible.some((row) => row.id === selectedId)) {
+      setSelectedId(null);
+    }
+  }, [selectedId, visible]);
 
   async function download(id: number) {
     const response = await fetch(`${API}/admin/renewals/${id}/letter.pdf`, {
@@ -78,27 +111,95 @@ export default function RenewalsPage() {
     URL.revokeObjectURL(url);
   }
 
+  function moveSelection(step: number) {
+    if (selectedIndex < 0) return;
+    const next = visible[selectedIndex + step];
+    if (next) setSelectedId(next.id);
+  }
+
   return (
     <main className="admin-page mx-auto max-w-7xl p-4 sm:p-8">
-      <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
+      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold">Lease renewals</h1>
-          <p className="mt-1 text-sm text-[var(--ml-steel)]">Renewal tracking across buildings</p>
+          <p className="mt-1 text-sm text-[var(--ml-steel)]">
+            Renewal tracking across buildings
+          </p>
         </div>
-        <select
-          aria-label="Filter by building"
-          className="rounded border p-2"
-          value={building}
-          onChange={(e) => setBuilding(e.target.value)}
-        >
-          <option value="">All buildings</option>
-          {buildings.map(([id, name]) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </select>
+        <p className="text-sm text-slate-600">
+          {visible.length} of {rows.length}
+        </p>
       </header>
+      <section
+        className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
+        aria-label="Renewal filters"
+      >
+        <label className="block min-w-0">
+          <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+            Search
+          </span>
+          <input
+            className="w-full rounded border p-2"
+            type="search"
+            value={query}
+            placeholder="Unit or tenant"
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </label>
+        <label className="block min-w-0">
+          <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+            Building
+          </span>
+          <select
+            aria-label="Filter by building"
+            className="w-full rounded border p-2"
+            value={building}
+            onChange={(e) => setBuilding(e.target.value)}
+          >
+            <option value="">All buildings</option>
+            {buildings.map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block min-w-0">
+          <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+            Status
+          </span>
+          <select
+            aria-label="Filter by status"
+            className="w-full rounded border p-2"
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+          >
+            <option value="">All statuses</option>
+            {statuses.map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block min-w-0">
+          <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+            Sort
+          </span>
+          <select
+            aria-label="Sort renewals"
+            className="w-full rounded border p-2"
+            value={sort}
+            onChange={(e) => setSort(e.target.value as RenewalSort)}
+          >
+            {SORT_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </section>
       {error && (
         <p role="alert" className="mb-4 text-red-700">
           {error}
@@ -130,17 +231,12 @@ export default function RenewalsPage() {
               <tr
                 key={r.id}
                 className="cursor-pointer border-t hover:bg-slate-50"
-                onClick={() => setSelected(r)}
+                onClick={() => setSelectedId(r.id)}
               >
                 <td className="p-3">
                   {r.building_name} / {r.unit_number}
                 </td>
-                <td className="p-3">
-                  {(r.people ?? [])
-                    .filter((p) => p.role === "tenant")
-                    .map((p) => p.name)
-                    .join(" & ") || "—"}
-                </td>
+                <td className="p-3">{tenantLabel(r) || "—"}</td>
                 <td className="p-3">{r.status}</td>
                 <td className="p-3">{formatRenewalMoney(r.current_rent)}</td>
                 <td className="p-3">{formatRenewalMoney(r.proposed_rent)}</td>
@@ -153,27 +249,48 @@ export default function RenewalsPage() {
           </tbody>
         </table>
         {!visible.length && (
-          <p className="p-8 text-center text-slate-600">No renewals loaded</p>
+          <p className="p-8 text-center text-slate-600">No renewals match these filters</p>
         )}
       </div>
       {selected && (
         <div
           className="fixed inset-0 z-50 flex justify-end bg-black/40"
-          onClick={() => setSelected(null)}
+          onClick={() => setSelectedId(null)}
         >
           <aside
             className="h-full w-full max-w-xl overflow-y-auto bg-white p-6"
             onClick={(e) => e.stopPropagation()}
           >
-            <button
-              className="float-right rounded border px-3 py-1"
-              onClick={() => setSelected(null)}
-            >
-              Close
-            </button>
-            <h2 className="mb-5 text-xl font-bold">
-              {selected.building_name} / {selected.unit_number}
-            </h2>
+            <div className="mb-5 flex items-start justify-between gap-3">
+              <h2 className="text-xl font-bold">
+                {selected.building_name} / {selected.unit_number}
+              </h2>
+              <button
+                className="rounded border px-3 py-1"
+                onClick={() => setSelectedId(null)}
+              >
+                Close
+              </button>
+            </div>
+            <div className="mb-5 flex items-center justify-between gap-3">
+              <button
+                className="rounded border px-3 py-1 disabled:opacity-40"
+                disabled={selectedIndex <= 0}
+                onClick={() => moveSelection(-1)}
+              >
+                Previous
+              </button>
+              <p className="text-sm text-slate-600">
+                {selectedIndex + 1} of {visible.length}
+              </p>
+              <button
+                className="rounded border px-3 py-1 disabled:opacity-40"
+                disabled={selectedIndex >= visible.length - 1}
+                onClick={() => moveSelection(1)}
+              >
+                Next
+              </button>
+            </div>
             <dl className="grid grid-cols-2 gap-3 text-sm">
               {(
                 [
