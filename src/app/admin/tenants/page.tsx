@@ -8,13 +8,10 @@ import {
   type TenantDirectoryItem,
 } from "@/lib/adminApi";
 import { formatAdminFetchError } from "@/lib/adminFetchError";
+import { adminPhoneHref, formatAdminPhone } from "@/lib/adminPhone";
 import { adminUi } from "@/lib/adminUi";
 import type { AdminMessageKey } from "@/lib/adminI18n";
 import { useAdminLocaleContext } from "../AdminLocaleContext";
-
-function phoneHref(phone: string): string {
-  return `tel:${phone.replace(/[^\d+]/g, "")}`;
-}
 
 function TenantUnitCard({
   item,
@@ -64,9 +61,9 @@ function TenantUnitCard({
                     <li key={`${phone}-${index}`}>
                       <a
                         className="admin-link inline-flex min-h-11 items-center break-all"
-                        href={phoneHref(phone)}
+                        href={adminPhoneHref(phone)}
                       >
-                        {phone}
+                        {formatAdminPhone(phone)}
                       </a>
                     </li>
                   ))}
