@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { getAdminToken } from "@/lib/adminAuth";
-import { formatAdminPhone } from "@/lib/adminPhone";
+import { adminPhoneHref, formatAdminPhone } from "@/lib/adminPhone";
+import { adminUi } from "@/lib/adminUi";
 import { formatRenewalMoney, formatRenewalValue } from "@/lib/renewalDisplay";
 import {
   tenantLabel,
@@ -234,8 +235,11 @@ export default function RenewalsPage() {
                 className="cursor-pointer border-t hover:bg-slate-50"
                 onClick={() => setSelectedId(r.id)}
               >
-                <td className="p-3">
-                  {r.building_name} / {r.unit_number}
+                <td className="whitespace-nowrap p-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">
+                    {r.building_name}
+                  </p>
+                  <p className="font-semibold">{r.unit_number}</p>
                 </td>
                 <td className="p-3">{tenantLabel(r) || "—"}</td>
                 <td className="p-3">{r.status}</td>
@@ -259,13 +263,16 @@ export default function RenewalsPage() {
           onClick={() => setSelectedId(null)}
         >
           <aside
-            className="h-full w-full max-w-xl overflow-y-auto bg-white p-6"
+            className="h-full w-full max-w-xl overflow-y-auto bg-white p-4 sm:p-6"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-5 flex items-start justify-between gap-3">
-              <h2 className="text-xl font-bold">
-                {selected.building_name} / {selected.unit_number}
-              </h2>
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">
+                  {selected.building_name}
+                </p>
+                <h2 className="text-xl font-bold">{selected.unit_number}</h2>
+              </div>
               <button
                 className="rounded border px-3 py-1"
                 onClick={() => setSelectedId(null)}
@@ -273,7 +280,7 @@ export default function RenewalsPage() {
                 Close
               </button>
             </div>
-            <div className="mb-5 flex items-center justify-between gap-3">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
               <button
                 className="rounded border px-3 py-1 disabled:opacity-40"
                 disabled={selectedIndex <= 0}
@@ -315,17 +322,52 @@ export default function RenewalsPage() {
               ))}
             </dl>
             <h3 className="mt-6 font-bold">People</h3>
-            {(selected.people ?? []).map((p, i) => (
-              <p key={i} className="mt-2">
-                {p.name} · {p.role}
-                {p.email ? ` · ${p.email}` : ""}
-                {p.phone ? ` · ${formatAdminPhone(p.phone)}` : ""}
-              </p>
-            ))}
+            {(selected.people ?? []).length ? (
+              <ul className="mt-3 space-y-3">
+                {(selected.people ?? []).map((person, index) => (
+                  <li key={`${person.name}-${index}`} className={adminUi.cardPad}>
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <p className="min-w-0 break-words font-semibold">{person.name}</p>
+                      <span className="inline-flex rounded-md border border-[var(--ml-line)] px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-[var(--ml-steel)]">
+                        {person.role}
+                      </span>
+                    </div>
+                    <dl className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="min-w-0">
+                        <dt className={adminUi.fieldLabel}>Email</dt>
+                        <dd className="mt-1 break-all text-sm">
+                          {person.email ? (
+                            <a className={adminUi.link} href={`mailto:${person.email}`}>
+                              {person.email}
+                            </a>
+                          ) : (
+                            "—"
+                          )}
+                        </dd>
+                      </div>
+                      <div className="min-w-0">
+                        <dt className={adminUi.fieldLabel}>Phone</dt>
+                        <dd className="mt-1 text-sm">
+                          {person.phone ? (
+                            <a className={adminUi.link} href={adminPhoneHref(person.phone)}>
+                              {formatAdminPhone(person.phone)}
+                            </a>
+                          ) : (
+                            "—"
+                          )}
+                        </dd>
+                      </div>
+                    </dl>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-2 text-sm text-slate-600">No people on this renewal</p>
+            )}
             {selected.notes && <p className="mt-4">{selected.notes}</p>}
             <button
               onClick={() => void download(selected.id)}
-              className="mt-7 rounded bg-slate-900 px-4 py-2 font-semibold text-white"
+              className="mt-7 w-full rounded bg-slate-900 px-4 py-2 font-semibold text-white sm:w-auto"
             >
               Download letter (DRAFT)
             </button>
