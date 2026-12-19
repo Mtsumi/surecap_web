@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import BuildingKeyInstructionsEditor from "@/components/BuildingKeyInstructionsEditor";
 import { useAdminLocaleContext } from "../AdminLocaleContext";
 import {
   BuildingAdmin,
@@ -768,6 +769,10 @@ export default function BuildingsAdminPage() {
   const handleBuildingUpdated = (updated: BuildingAdmin) => {
     setBuildings((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
   };
+  const handleKeyInstructionsSaved = (keyInstructions: string | null) => {
+    if (!selectedBuilding) return;
+    handleBuildingUpdated({ ...selectedBuilding, key_instructions: keyInstructions });
+  };
 
   useEffect(() => {
     listBuildingsAdmin()
@@ -826,6 +831,11 @@ export default function BuildingsAdminPage() {
           </button>
         ))}
       </div>
+
+      <BuildingKeyInstructionsEditor
+        building={selectedBuilding}
+        onSaved={handleKeyInstructionsSaved}
+      />
 
       {selectedBuilding ? (
         <>
