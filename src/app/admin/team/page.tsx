@@ -30,6 +30,7 @@ import { TeamDirectory } from "./TeamDirectory";
 export default function TeamPage() {
   const { t, locale } = useAdminLocaleContext();
   const [users, setUsers] = useState<AdminUser[]>([]);
+  const [currentUserId, setCurrentUserId] = useState<number | null>(null);
   const [buildings, setBuildings] = useState<BuildingAdmin[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
@@ -61,6 +62,7 @@ export default function TeamPage() {
     setUsers(u);
     setBuildings(b);
     setIsSuperAdmin(me.is_super_admin);
+    setCurrentUserId(me.id);
     try {
       const rows = await listRenewalVisitSettings();
       const next: Record<number, boolean> = {};
@@ -226,6 +228,7 @@ export default function TeamPage() {
       {editUser ? (
         <EditTeamMemberModal
           user={editUser}
+          currentUserId={currentUserId}
           buildings={buildings}
           t={t}
           locale={locale}
