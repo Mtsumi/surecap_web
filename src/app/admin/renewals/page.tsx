@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { getAdminToken } from "@/lib/adminAuth";
+import { formatAdminPhone } from "@/lib/adminPhone";
 import { formatRenewalMoney, formatRenewalValue } from "@/lib/renewalDisplay";
 import {
   tenantLabel,
@@ -318,7 +319,7 @@ export default function RenewalsPage() {
               <p key={i} className="mt-2">
                 {p.name} · {p.role}
                 {p.email ? ` · ${p.email}` : ""}
-                {p.phone ? ` · ${p.phone}` : ""}
+                {p.phone ? ` · ${formatAdminPhone(p.phone)}` : ""}
               </p>
             ))}
             {selected.notes && <p className="mt-4">{selected.notes}</p>}
