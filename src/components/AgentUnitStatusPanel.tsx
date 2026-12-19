@@ -68,7 +68,7 @@ export default function AgentUnitStatusPanel() {
             return (
               <li
                 key={u.unit_id}
-                className="flex items-start justify-between gap-3 rounded-lg border border-slate-200 bg-white p-4"
+                className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-slate-200 bg-white p-4"
               >
                 <div className="min-w-0">
                   <p className="font-medium">
@@ -83,6 +83,11 @@ export default function AgentUnitStatusPanel() {
                     {u.overridden && <span className="text-xs text-slate-500">({c.overridden})</span>}
                   </p>
                 </div>
+                {vacant && u.key_instructions && (
+                  <p className="mt-2 whitespace-pre-line rounded-md bg-green-50 p-2 text-sm text-slate-800">
+                    {u.key_instructions}
+                  </p>
+                )}
                 {!vacant && (
                   <button
                     type="button"
