@@ -115,8 +115,39 @@ export function accessToApiFields(access: TeamAccessValue): {
   }
 }
 
-export function accessNeedsBuildings(access: TeamAccessValue): boolean {
-  return access === "property_administrator";
+export function accessNeedsBuildings(
+  access: TeamAccessValue,
+  extraRoles: string[] = []
+): boolean {
+  return access === "property_administrator" || extraRoles.includes("property_administrator");
+}
+
+/** Roles that can be added on top of the main role (#323). */
+export const EXTRA_ROLE_OPTIONS = [
+  "assistant_property_manager",
+  "property_administrator",
+  "maintenance_manager",
+  "worker",
+] as const;
+
+/** Extra roles only make sense on top of a maintenance main role. */
+export function accessAllowsExtraRoles(access: TeamAccessValue): boolean {
+  return access !== "super_admin" && access !== "apps_only";
+}
+
+export function extraRolesFromUser(user: AdminUser): string[] {
+  return (user.extra_maintenance_roles ?? []).map((r) =>
+    r === "janitor" ? "property_administrator" : r
+  );
+}
+
+export function parseLoginEmails(text: string): string[] {
+  const out: string[] = [];
+  for (const part of text.split(/[\s,;]+/)) {
+    const email = part.trim().toLowerCase();
+    if (email && !out.includes(email)) out.push(email);
+  }
+  return out;
 }
 
 export function matchesTeamFilter(
@@ -166,7 +197,8 @@ export function teamRoleBadgeLabel(
 ): string {
   if (user.is_super_admin) return t("teamSuperAdmin");
   if (user.maintenance_role) {
-    return maintenanceRoleLabel(user.maintenance_role, locale);
+    const extras = extraRolesFromUser(user).map((r) => maintenanceRoleLabel(r, locale));
+    return [maintenanceRoleLabel(user.maintenance_role, locale), ...extras].join(" + ");
   }
   return t("teamRoleLabelAppsOnly");
 }

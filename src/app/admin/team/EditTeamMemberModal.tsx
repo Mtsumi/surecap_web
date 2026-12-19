@@ -6,11 +6,19 @@ import type { AdminMessageKey } from "@/lib/adminI18n";
 import { adminUi } from "@/lib/adminUi";
 import { formatAdminFetchError } from "@/lib/adminFetchError";
 import type { Locale } from "@/lib/i18n";
-import { BuildingsChecklist, RoleAccessPicker, TeamModalShell } from "./TeamShared";
 import {
+  BuildingsChecklist,
+  ExtraAccessFields,
+  RoleAccessPicker,
+  TeamModalShell,
+} from "./TeamShared";
+import {
+  accessAllowsExtraRoles,
   accessFromUser,
   accessNeedsBuildings,
   accessToApiFields,
+  extraRolesFromUser,
+  parseLoginEmails,
   type TeamAccessValue,
 } from "./teamHelpers";
 
@@ -34,6 +42,10 @@ export function EditTeamMemberModal({
   const [buildingIds, setBuildingIds] = useState<number[]>(
     user.janitor_building_ids ?? []
   );
+  const [extraRoles, setExtraRoles] = useState<string[]>(() => extraRolesFromUser(user));
+  const [loginEmailsText, setLoginEmailsText] = useState(
+    (user.login_emails ?? []).join(", ")
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const lockedSuper = user.is_super_admin;
@@ -45,16 +57,24 @@ export function EditTeamMemberModal({
     setError(null);
     try {
       const fields = accessToApiFields(access);
+      const effectiveExtras = accessAllowsExtraRoles(access)
+        ? extraRoles.filter((r) => r !== fields.maintenance_role)
+        : [];
       await updateAdminUser(user.id, {
         display_name: displayName.trim() || null,
         ...(lockedSuper
           ? {}
           : {
               maintenance_role: fields.maintenance_role,
-              janitor_building_ids: accessNeedsBuildings(access)
+              janitor_building_ids: accessNeedsBuildings(access, effectiveExtras)
                 ? buildingIds
                 : null,
+              extra_maintenance_roles: effectiveExtras.length ? effectiveExtras : null,
             }),
+        login_emails: (() => {
+          const emails = parseLoginEmails(loginEmailsText);
+          return emails.length ? emails : null;
+        })(),
       });
       await onSaved();
       onClose();
@@ -118,7 +138,7 @@ export function EditTeamMemberModal({
           value={access}
           onChange={(v) => {
             setAccess(v);
-            if (!accessNeedsBuildings(v)) setBuildingIds([]);
+            if (!accessNeedsBuildings(v, extraRoles)) setBuildingIds([]);
           }}
           disabled={busy || !user.active || lockedSuper}
           lockedSuper={lockedSuper}
@@ -127,7 +147,20 @@ export function EditTeamMemberModal({
           locale={locale}
         />
 
-        {!lockedSuper && accessNeedsBuildings(access) ? (
+        {!lockedSuper && accessAllowsExtraRoles(access) ? (
+          <ExtraAccessFields
+            mainRole={access}
+            extraRoles={extraRoles}
+            onExtraRolesChange={setExtraRoles}
+            loginEmailsText={loginEmailsText}
+            onLoginEmailsTextChange={setLoginEmailsText}
+            disabled={busy || !user.active}
+            t={t}
+            locale={locale}
+          />
+        ) : null}
+
+        {!lockedSuper && accessNeedsBuildings(access, extraRoles) ? (
           <BuildingsChecklist
             buildings={buildings}
             selectedIds={buildingIds}

@@ -1,5 +1,7 @@
 "use client";
 
+import { userRoles } from "@/lib/maintenanceAdmin";
+
 import { useMemo, useState } from "react";
 import type { AdminUser, BuildingAdmin } from "@/lib/adminApi";
 import type { AdminMessageKey } from "@/lib/adminI18n";
@@ -91,8 +93,7 @@ export function TeamDirectory({
           {filtered.map((user) => {
             const buildingIds = user.janitor_building_ids ?? [];
             const showBuildings =
-              (user.maintenance_role === "property_administrator" ||
-                user.maintenance_role === "janitor") &&
+              userRoles(user).includes("property_administrator") &&
               buildingIds.length > 0;
 
             return (

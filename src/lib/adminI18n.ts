@@ -599,6 +599,12 @@ export const adminMessages = {
     teamShowPassword: "Afficher",
     teamHidePassword: "Masquer",
     teamRoleAccess: "Rôle et accès",
+    teamExtraRoles: "Rôles supplémentaires",
+    teamExtraRolesHint:
+      "La personne obtient les accès de tous ses rôles. Le rôle principal reste celui utilisé par l'application mobile.",
+    teamLoginEmails: "Autres courriels de connexion",
+    teamLoginEmailsHint:
+      "Séparés par des virgules (ex. courriel de l'immeuble). La personne peut se connecter avec n'importe lequel.",
     teamRoleDescSuper:
       "Accès complet à toutes les demandes, immeubles, entretien et paramètres d'équipe.",
     teamRoleDescApm:
@@ -1381,6 +1387,12 @@ export const adminMessages = {
     teamShowPassword: "Show",
     teamHidePassword: "Hide",
     teamRoleAccess: "Role & access",
+    teamExtraRoles: "Extra roles",
+    teamExtraRolesHint:
+      "The person gets the access of all their roles. The main role is still the one the mobile app uses.",
+    teamLoginEmails: "Other login emails",
+    teamLoginEmailsHint:
+      "Comma-separated (e.g. the building's email). The person can sign in with any of them.",
     teamRoleDescSuper:
       "Full access to applications, buildings, maintenance, and team settings.",
     teamRoleDescApm:

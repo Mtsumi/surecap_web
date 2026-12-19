@@ -5,7 +5,9 @@ import type { BuildingAdmin } from "@/lib/adminApi";
 import type { AdminMessageKey } from "@/lib/adminI18n";
 import { adminUi } from "@/lib/adminUi";
 import type { Locale } from "@/lib/i18n";
+import { maintenanceRoleLabel } from "@/lib/maintenanceAdmin";
 import {
+  EXTRA_ROLE_OPTIONS,
   TEAM_ACCESS_OPTIONS,
   type TeamAccessValue,
   teamAccessTitle,
@@ -189,6 +191,70 @@ export function BuildingsChecklist({
           </label>
         ))}
       </div>
+    </div>
+  );
+}
+
+
+/** #323: extra roles + extra login emails, shown under the main role picker. */
+export function ExtraAccessFields({
+  mainRole,
+  extraRoles,
+  onExtraRolesChange,
+  loginEmailsText,
+  onLoginEmailsTextChange,
+  disabled,
+  t,
+  locale,
+}: {
+  mainRole: string;
+  extraRoles: string[];
+  onExtraRolesChange: (roles: string[]) => void;
+  loginEmailsText: string;
+  onLoginEmailsTextChange: (text: string) => void;
+  disabled?: boolean;
+  t: (key: AdminMessageKey) => string;
+  locale: Locale;
+}) {
+  const options = EXTRA_ROLE_OPTIONS.filter((r) => r !== mainRole);
+  return (
+    <div className="space-y-4">
+      <fieldset>
+        <legend className="text-sm text-[var(--ml-steel)]">{t("teamExtraRoles")}</legend>
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          {options.map((role) => (
+            <label key={role} className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={extraRoles.includes(role)}
+                disabled={disabled}
+                onChange={(e) =>
+                  onExtraRolesChange(
+                    e.target.checked
+                      ? [...extraRoles, role]
+                      : extraRoles.filter((r) => r !== role)
+                  )
+                }
+              />
+              {maintenanceRoleLabel(role, locale)}
+            </label>
+          ))}
+        </div>
+        <p className="mt-1 text-xs text-[var(--ml-steel)]">{t("teamExtraRolesHint")}</p>
+      </fieldset>
+      <label className="block text-sm text-[var(--ml-steel)]">
+        {t("teamLoginEmails")}
+        <input
+          type="text"
+          name="team_member_login_emails"
+          autoComplete="off"
+          value={loginEmailsText}
+          onChange={(e) => onLoginEmailsTextChange(e.target.value)}
+          className={adminUi.input}
+          disabled={disabled}
+        />
+        <span className="mt-1 block text-xs">{t("teamLoginEmailsHint")}</span>
+      </label>
     </div>
   );
 }
