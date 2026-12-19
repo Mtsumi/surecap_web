@@ -1235,3 +1235,43 @@ export function putMaintenanceNotifySettings(emails: string[]) {
     body: JSON.stringify({ emails }),
   });
 }
+
+export type UnitStatus = "vacant" | "occupied";
+
+export type AgentUnitStatus = {
+  unit_id: number;
+  building_id: number;
+  building_name: string;
+  unit_number: string;
+  rent: number | null;
+  status: UnitStatus;
+  overridden: boolean;
+};
+
+export type UnitStatusOverrideReason =
+  | "tenant_left_early"
+  | "new_tenant_moved_in"
+  | "report_error"
+  | "other";
+
+export function listAgentUnitStatus() {
+  return adminFetch<AgentUnitStatus[]>("/admin/agent/unit-status");
+}
+
+export function setUnitStatusOverride(
+  unitId: number,
+  body: {
+    status: UnitStatus;
+    reason: UnitStatusOverrideReason;
+    confirm_left_and_returned_keys: boolean;
+  },
+) {
+  return adminFetch<AgentUnitStatus>(`/admin/units/${unitId}/status`, {
+    method: "PUT",
+    body: JSON.stringify(body),
+  });
+}
+
+export function clearUnitStatusOverride(unitId: number) {
+  return adminFetch<null>(`/admin/units/${unitId}/status`, { method: "DELETE" });
+}

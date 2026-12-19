@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useAdminLocaleContext } from "../AdminLocaleContext";
+import AgentUnitStatusPanel from "@/components/AgentUnitStatusPanel";
+import { adminMe, type AdminUser } from "@/lib/adminApi";
+import { isRentalAgent } from "@/lib/maintenanceAdmin";
 import { adminUi } from "@/lib/adminUi";
 import {
   LISTING_AREAS,
@@ -90,9 +93,13 @@ function AreaQrCard({
 export default function AdminListingQrPage() {
   const { t, locale } = useAdminLocaleContext();
   const [origin, setOrigin] = useState("");
+  const [me, setMe] = useState<AdminUser | null>(null);
 
   useEffect(() => {
     setOrigin(window.location.origin);
+    adminMe()
+      .then(setMe)
+      .catch(() => setMe(null));
   }, []);
 
   return (
@@ -117,6 +124,7 @@ export default function AdminListingQrPage() {
           </li>
         ))}
       </ul>
+      {isRentalAgent(me) && <AgentUnitStatusPanel />}
     </>
   );
 }
