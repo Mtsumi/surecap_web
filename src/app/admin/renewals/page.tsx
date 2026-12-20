@@ -6,6 +6,11 @@ import { adminPhoneHref, formatAdminPhone } from "@/lib/adminPhone";
 import { adminUi } from "@/lib/adminUi";
 import { formatRenewalMoney, formatRenewalValue } from "@/lib/renewalDisplay";
 import {
+  renewalDaysLeftHint,
+  renewalStatusHint,
+  visibleRenewalNotes,
+} from "@/lib/renewalHints";
+import {
   tenantLabel,
   uniqueRenewalStatuses,
   visibleRenewals,
@@ -98,6 +103,9 @@ export default function RenewalsPage() {
     (selected.proposed_rent == null
       ? proposedDraft.trim() !== ""
       : draftRent !== selected.proposed_rent);
+  const selectedNotes = visibleRenewalNotes(selected?.notes);
+  const selectedStatusHint = renewalStatusHint(selected?.status);
+  const selectedDaysHint = renewalDaysLeftHint(selected?.days_left);
 
   async function load() {
     try {
@@ -252,8 +260,8 @@ export default function RenewalsPage() {
           >
             <option value="">All statuses</option>
             {statuses.map((value) => (
-              <option key={value} value={value}>
-                {value}
+              <option key={value} value={value} title={renewalStatusHint(value) ?? undefined}>
+                {renewalStatusHint(value) ? `${value} — ${renewalStatusHint(value)}` : value}
               </option>
             ))}
           </select>
@@ -340,13 +348,27 @@ export default function RenewalsPage() {
                   <p className="font-semibold">{r.unit_number}</p>
                 </td>
                 <td className="p-3">{tenantLabel(r) || "—"}</td>
-                <td className="p-3">{r.status}</td>
+                <td className="p-3">
+                  <span
+                    className="cursor-help underline decoration-dotted underline-offset-2"
+                    title={renewalStatusHint(r.status) ?? undefined}
+                  >
+                    {r.status}
+                  </span>
+                </td>
                 <td className="p-3">{formatRenewalMoney(r.current_rent)}</td>
                 <td className="p-3">{formatRenewalMoney(r.target_rent)}</td>
                 <td className="p-3">{formatRenewalMoney(r.proposed_rent)}</td>
                 <td className="p-3">{formatRenewalMoney(r.increase)}</td>
                 <td className="p-3">{formatRenewalValue(r.distribution_date)}</td>
-                <td className="p-3">{formatRenewalValue(r.days_left)}</td>
+                <td className="p-3">
+                  <span
+                    className="cursor-help underline decoration-dotted underline-offset-2"
+                    title={renewalDaysLeftHint(r.days_left) ?? undefined}
+                  >
+                    {formatRenewalValue(r.days_left)}
+                  </span>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -400,23 +422,26 @@ export default function RenewalsPage() {
             <dl className="grid grid-cols-2 gap-3 text-sm">
               {(
                 [
-                  ["Status", selected.status],
-                  ["Language", selected.language],
-                  ["Current rent", formatRenewalMoney(selected.current_rent)],
-                  ["Target rent", formatRenewalMoney(selected.target_rent)],
-                  ["Proposed rent", formatRenewalMoney(selected.proposed_rent)],
-                  ["Increase", formatRenewalMoney(selected.increase)],
-                  ["75% increase", formatRenewalMoney(selected.seventy_five_percent)],
-                  ["Rent + 75%", formatRenewalMoney(selected.rent_plus_75_percent)],
-                  ["Lease start", formatRenewalValue(selected.lease_start)],
-                  ["Lease end", formatRenewalValue(selected.lease_end)],
-                  ["Distribution", formatRenewalValue(selected.distribution_date)],
-                  ["Days left", formatRenewalValue(selected.days_left)],
+                  ["Status", selected.status, selectedStatusHint],
+                  ["Language", selected.language, null],
+                  ["Current rent", formatRenewalMoney(selected.current_rent), null],
+                  ["Target rent", formatRenewalMoney(selected.target_rent), null],
+                  ["Proposed rent", formatRenewalMoney(selected.proposed_rent), null],
+                  ["Increase", formatRenewalMoney(selected.increase), null],
+                  ["75% increase", formatRenewalMoney(selected.seventy_five_percent), null],
+                  ["Rent + 75%", formatRenewalMoney(selected.rent_plus_75_percent), null],
+                  ["Lease start", formatRenewalValue(selected.lease_start), null],
+                  ["Lease end", formatRenewalValue(selected.lease_end), null],
+                  ["Distribution", formatRenewalValue(selected.distribution_date), null],
+                  ["Days left", formatRenewalValue(selected.days_left), selectedDaysHint],
                 ] as const
-              ).map(([k, v]) => (
+              ).map(([k, v, hint]) => (
                 <div key={k}>
                   <dt className="text-slate-500">{k}</dt>
-                  <dd className="font-semibold">{v}</dd>
+                  <dd className="font-semibold" title={hint ?? undefined}>
+                    {v}
+                  </dd>
+                  {hint && <p className="mt-0.5 text-xs text-slate-500">{hint}</p>}
                 </div>
               ))}
             </dl>
@@ -488,7 +513,7 @@ export default function RenewalsPage() {
             ) : (
               <p className="mt-2 text-sm text-slate-600">No people on this renewal</p>
             )}
-            {selected.notes && <p className="mt-4">{selected.notes}</p>}
+            {selectedNotes && <p className="mt-4">{selectedNotes}</p>}
             <button
               onClick={() => void generateLetter()}
               className="mt-7 w-full rounded bg-slate-900 px-4 py-2 font-semibold text-white sm:w-auto"
