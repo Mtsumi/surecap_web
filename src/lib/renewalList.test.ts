@@ -15,6 +15,7 @@ function row(
     building_name: "Goyer",
     status: "EN",
     lease_end: "2027-06-30",
+    distribution_date: "2027-01-01",
     days_left: 100,
     people: [{ name: "Alex Tenant", role: "tenant" }],
     ...partial,
@@ -43,6 +44,7 @@ describe("filterRenewals", () => {
       building_name: "Linton",
       unit_number: "102",
       status: "AD",
+      distribution_date: "2027-03-01",
       people: [{ name: "Blair Tenant", role: "tenant" }],
     }),
   ];
@@ -55,6 +57,15 @@ describe("filterRenewals", () => {
   it("filters by building and status together", () => {
     expect(
       filterRenewals(rows, { buildingId: "12", status: "AD" }).map((item) => item.id)
+    ).toEqual([2]);
+  });
+
+  it("filters by distribution date range", () => {
+    expect(
+      filterRenewals(rows, {
+        distributionFrom: "2027-02-01",
+        distributionTo: "2027-03-31",
+      }).map((item) => item.id)
     ).toEqual([2]);
   });
 });
@@ -70,12 +81,22 @@ describe("sortRenewals", () => {
     expect(sortRenewals(rows, "unit").map((item) => item.id)).toEqual([4, 3, 2, 1]);
   });
 
-  it("puts missing lease dates last", () => {
+  it("puts missing distribution dates and sheet day labels last", () => {
     const rows = [
-      row({ id: 1, unit_number: "100", lease_end: null, days_left: null }),
-      row({ id: 2, unit_number: "200", lease_end: "2027-01-31", days_left: 20 }),
+      row({
+        id: 1,
+        unit_number: "100",
+        distribution_date: null,
+        days_left: "NA",
+      }),
+      row({
+        id: 2,
+        unit_number: "200",
+        distribution_date: "2027-01-31",
+        days_left: 20,
+      }),
     ];
-    expect(sortRenewals(rows, "lease_end").map((item) => item.id)).toEqual([2, 1]);
+    expect(sortRenewals(rows, "distribution_date").map((item) => item.id)).toEqual([2, 1]);
     expect(sortRenewals(rows, "days_left").map((item) => item.id)).toEqual([2, 1]);
   });
 });
