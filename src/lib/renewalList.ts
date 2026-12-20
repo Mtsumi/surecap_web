@@ -5,6 +5,8 @@ export type RenewalListPerson = {
   role: string;
 };
 
+export type RenewalDaysLeft = number | string | null;
+
 export type RenewalListRow = {
   id: number;
   building_id: number;
@@ -12,11 +14,12 @@ export type RenewalListRow = {
   unit_number: string;
   status: string;
   lease_end: string | null;
-  days_left: number | null;
+  distribution_date: string | null;
+  days_left: RenewalDaysLeft;
   people: RenewalListPerson[];
 };
 
-export type RenewalSort = "unit" | "lease_end" | "days_left" | "status";
+export type RenewalSort = "unit" | "distribution_date" | "days_left" | "status";
 
 const STATUS_ORDER: Record<string, number> = {
   AV: 0,
@@ -27,8 +30,9 @@ const STATUS_ORDER: Record<string, number> = {
   RN: 5,
   FIX: 6,
   TAL: 7,
-  R: 8,
-  AL: 9,
+  DD: 8,
+  R: 9,
+  AL: 10,
 };
 
 export function tenantLabel(row: RenewalListRow): string {
@@ -59,22 +63,25 @@ export function compareRenewalUnits(a: RenewalListRow, b: RenewalListRow): numbe
   return compareUnitNumbers(a.unit_number, b.unit_number);
 }
 
-function compareNullableNumber(
-  a: number | null,
-  b: number | null,
-  missingLast = true
-): number {
-  if (a == null && b == null) return 0;
-  if (a == null) return missingLast ? 1 : -1;
-  if (b == null) return missingLast ? -1 : 1;
-  return a - b;
-}
-
 function compareNullableDate(a: string | null, b: string | null): number {
   if (!a && !b) return 0;
   if (!a) return 1;
   if (!b) return -1;
   return a.localeCompare(b);
+}
+
+function daysLeftRank(value: RenewalDaysLeft): number {
+  if (typeof value === "number") return 0;
+  if (value == null || value === "") return 2;
+  return 1;
+}
+
+export function compareDaysLeft(a: RenewalDaysLeft, b: RenewalDaysLeft): number {
+  const leftRank = daysLeftRank(a);
+  const rightRank = daysLeftRank(b);
+  if (leftRank !== rightRank) return leftRank - rightRank;
+  if (typeof a === "number" && typeof b === "number") return a - b;
+  return String(a ?? "").localeCompare(String(b ?? ""));
 }
 
 export function matchesRenewalSearch(row: RenewalListRow, query: string): boolean {
@@ -95,11 +102,26 @@ export function matchesRenewalSearch(row: RenewalListRow, query: string): boolea
 
 export function filterRenewals<T extends RenewalListRow>(
   rows: T[],
-  opts: { buildingId?: string; status?: string; query?: string }
+  opts: {
+    buildingId?: string;
+    status?: string;
+    query?: string;
+    distributionFrom?: string;
+    distributionTo?: string;
+  }
 ): T[] {
   return rows.filter((row) => {
     if (opts.buildingId && String(row.building_id) !== opts.buildingId) return false;
     if (opts.status && row.status !== opts.status) return false;
+    if (opts.distributionFrom || opts.distributionTo) {
+      if (!row.distribution_date) return false;
+      if (opts.distributionFrom && row.distribution_date < opts.distributionFrom) {
+        return false;
+      }
+      if (opts.distributionTo && row.distribution_date > opts.distributionTo) {
+        return false;
+      }
+    }
     return matchesRenewalSearch(row, opts.query ?? "");
   });
 }
@@ -107,12 +129,12 @@ export function filterRenewals<T extends RenewalListRow>(
 export function sortRenewals<T extends RenewalListRow>(rows: T[], sort: RenewalSort): T[] {
   const copy = [...rows];
   copy.sort((a, b) => {
-    if (sort === "lease_end") {
-      const dates = compareNullableDate(a.lease_end, b.lease_end);
+    if (sort === "distribution_date") {
+      const dates = compareNullableDate(a.distribution_date, b.distribution_date);
       return dates !== 0 ? dates : compareRenewalUnits(a, b);
     }
     if (sort === "days_left") {
-      const days = compareNullableNumber(a.days_left, b.days_left);
+      const days = compareDaysLeft(a.days_left, b.days_left);
       return days !== 0 ? days : compareRenewalUnits(a, b);
     }
     if (sort === "status") {
@@ -132,6 +154,8 @@ export function visibleRenewals<T extends RenewalListRow>(
     buildingId?: string;
     status?: string;
     query?: string;
+    distributionFrom?: string;
+    distributionTo?: string;
     sort?: RenewalSort;
   }
 ): T[] {

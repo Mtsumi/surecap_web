@@ -9,6 +9,7 @@ import {
   tenantLabel,
   uniqueRenewalStatuses,
   visibleRenewals,
+  type RenewalDaysLeft,
   type RenewalSort,
 } from "@/lib/renewalList";
 
@@ -32,21 +33,29 @@ type Renewal = {
   increase: number | null;
   seventy_five_percent: number | null;
   rent_plus_75_percent: number | null;
+  target_rent: number | null;
   lease_start: string | null;
   lease_end: string | null;
   distribution_date: string | null;
   status: string;
-  days_left: number | null;
+  days_left: RenewalDaysLeft;
   people: RenewalPerson[];
   notes: string | null;
 };
 
 const SORT_OPTIONS: { value: RenewalSort; label: string }[] = [
   { value: "unit", label: "Building / unit" },
-  { value: "lease_end", label: "Lease end" },
+  { value: "distribution_date", label: "Distribution date" },
   { value: "days_left", label: "Days left" },
   { value: "status", label: "Status" },
 ];
+
+function parseRentInput(value: string): number | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+}
 
 export default function RenewalsPage() {
   const [rows, setRows] = useState<Renewal[]>([]);
@@ -54,7 +63,11 @@ export default function RenewalsPage() {
   const [building, setBuilding] = useState("");
   const [status, setStatus] = useState("");
   const [query, setQuery] = useState("");
+  const [distributionFrom, setDistributionFrom] = useState("");
+  const [distributionTo, setDistributionTo] = useState("");
   const [sort, setSort] = useState<RenewalSort>("unit");
+  const [proposedDraft, setProposedDraft] = useState("");
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const buildings = useMemo(
     () => Array.from(new Map(rows.map((r) => [r.building_id, r.building_name])).entries()),
@@ -67,12 +80,24 @@ export default function RenewalsPage() {
         buildingId: building,
         status,
         query,
+        distributionFrom,
+        distributionTo,
         sort,
       }),
-    [rows, building, status, query, sort]
+    [rows, building, status, query, distributionFrom, distributionTo, sort]
   );
   const selectedIndex = visible.findIndex((row) => row.id === selectedId);
   const selected = selectedIndex >= 0 ? visible[selectedIndex] : null;
+  const draftRent = parseRentInput(proposedDraft);
+  const draftIncrease =
+    selected?.current_rent != null && draftRent != null
+      ? draftRent - selected.current_rent
+      : null;
+  const proposedDirty =
+    selected != null &&
+    (selected.proposed_rent == null
+      ? proposedDraft.trim() !== ""
+      : draftRent !== selected.proposed_rent);
 
   async function load() {
     try {
@@ -96,6 +121,42 @@ export default function RenewalsPage() {
     }
   }, [selectedId, visible]);
 
+  useEffect(() => {
+    setProposedDraft(
+      selected?.proposed_rent != null ? String(selected.proposed_rent) : ""
+    );
+  }, [selected?.id, selected?.proposed_rent]);
+
+  async function saveProposedRent() {
+    if (!selected || draftRent == null) {
+      setError("Enter a suggested new rent before saving");
+      return false;
+    }
+    setSaving(true);
+    setError("");
+    try {
+      const response = await fetch(`${API}/admin/renewals/${selected.id}`, {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${getAdminToken()}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ proposed_rent: draftRent }),
+      });
+      if (!response.ok) throw new Error(await response.text());
+      const updated = (await response.json()) as Renewal;
+      setRows((current) =>
+        current.map((row) => (row.id === updated.id ? { ...row, ...updated } : row))
+      );
+      return true;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unable to save suggested rent");
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function download(id: number) {
     const response = await fetch(`${API}/admin/renewals/${id}/letter.pdf`, {
       headers: { Authorization: `Bearer ${getAdminToken()}` },
@@ -111,6 +172,19 @@ export default function RenewalsPage() {
     a.download = `renewal-${id}-draft.pdf`;
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  async function generateLetter() {
+    if (!selected) return;
+    if (proposedDirty) {
+      const saved = await saveProposedRent();
+      if (!saved) return;
+    }
+    if (draftRent == null && selected.proposed_rent == null) {
+      setError("Save a suggested new rent before generating the letter");
+      return;
+    }
+    await download(selected.id);
   }
 
   function moveSelection(step: number) {
@@ -133,7 +207,7 @@ export default function RenewalsPage() {
         </p>
       </header>
       <section
-        className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
+        className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
         aria-label="Renewal filters"
       >
         <label className="block min-w-0">
@@ -186,6 +260,30 @@ export default function RenewalsPage() {
         </label>
         <label className="block min-w-0">
           <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+            Distribution from
+          </span>
+          <input
+            aria-label="Distribution date from"
+            className="w-full rounded border p-2"
+            type="date"
+            value={distributionFrom}
+            onChange={(e) => setDistributionFrom(e.target.value)}
+          />
+        </label>
+        <label className="block min-w-0">
+          <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+            Distribution to
+          </span>
+          <input
+            aria-label="Distribution date to"
+            className="w-full rounded border p-2"
+            type="date"
+            value={distributionTo}
+            onChange={(e) => setDistributionTo(e.target.value)}
+          />
+        </label>
+        <label className="block min-w-0">
+          <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
             Sort
           </span>
           <select
@@ -208,7 +306,7 @@ export default function RenewalsPage() {
         </p>
       )}
       <div className="overflow-x-auto rounded-xl border">
-        <table className="w-full min-w-[900px] text-left text-sm">
+        <table className="w-full min-w-[980px] text-left text-sm">
           <thead>
             <tr className="bg-slate-100">
               {[
@@ -216,10 +314,10 @@ export default function RenewalsPage() {
                 "Tenant",
                 "Status",
                 "Current",
+                "Target",
                 "Proposed",
                 "Increase",
-                "75%",
-                "Lease end",
+                "Distribution",
                 "Days left",
               ].map((h) => (
                 <th key={h} className="p-3">
@@ -244,10 +342,10 @@ export default function RenewalsPage() {
                 <td className="p-3">{tenantLabel(r) || "—"}</td>
                 <td className="p-3">{r.status}</td>
                 <td className="p-3">{formatRenewalMoney(r.current_rent)}</td>
+                <td className="p-3">{formatRenewalMoney(r.target_rent)}</td>
                 <td className="p-3">{formatRenewalMoney(r.proposed_rent)}</td>
                 <td className="p-3">{formatRenewalMoney(r.increase)}</td>
-                <td className="p-3">{formatRenewalMoney(r.seventy_five_percent)}</td>
-                <td className="p-3">{formatRenewalValue(r.lease_end)}</td>
+                <td className="p-3">{formatRenewalValue(r.distribution_date)}</td>
                 <td className="p-3">{formatRenewalValue(r.days_left)}</td>
               </tr>
             ))}
@@ -305,6 +403,7 @@ export default function RenewalsPage() {
                   ["Status", selected.status],
                   ["Language", selected.language],
                   ["Current rent", formatRenewalMoney(selected.current_rent)],
+                  ["Target rent", formatRenewalMoney(selected.target_rent)],
                   ["Proposed rent", formatRenewalMoney(selected.proposed_rent)],
                   ["Increase", formatRenewalMoney(selected.increase)],
                   ["75% increase", formatRenewalMoney(selected.seventy_five_percent)],
@@ -321,6 +420,31 @@ export default function RenewalsPage() {
                 </div>
               ))}
             </dl>
+            <div className="mt-5 rounded border p-3">
+              <label className="block">
+                <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Suggested new rent
+                </span>
+                <input
+                  className="w-full rounded border p-2"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={proposedDraft}
+                  onChange={(e) => setProposedDraft(e.target.value)}
+                />
+              </label>
+              <p className="mt-2 text-sm text-slate-600">
+                Suggested increase: {formatRenewalMoney(draftIncrease)}
+              </p>
+              <button
+                className="mt-3 rounded border px-3 py-1 disabled:opacity-40"
+                disabled={saving || !proposedDirty || draftRent == null}
+                onClick={() => void saveProposedRent()}
+              >
+                {saving ? "Saving…" : "Save suggested rent"}
+              </button>
+            </div>
             <h3 className="mt-6 font-bold">People</h3>
             {(selected.people ?? []).length ? (
               <ul className="mt-3 space-y-3">
@@ -366,10 +490,10 @@ export default function RenewalsPage() {
             )}
             {selected.notes && <p className="mt-4">{selected.notes}</p>}
             <button
-              onClick={() => void download(selected.id)}
+              onClick={() => void generateLetter()}
               className="mt-7 w-full rounded bg-slate-900 px-4 py-2 font-semibold text-white sm:w-auto"
             >
-              Download letter (DRAFT)
+              Generate letter (DRAFT)
             </button>
           </aside>
         </div>
