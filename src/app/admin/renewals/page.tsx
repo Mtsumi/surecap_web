@@ -177,7 +177,7 @@ export default function RenewalsPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `renewal-${id}-draft.pdf`;
+    a.download = `renewal-${id}-letter.pdf`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -518,7 +518,7 @@ export default function RenewalsPage() {
               onClick={() => void generateLetter()}
               className="mt-7 w-full rounded bg-slate-900 px-4 py-2 font-semibold text-white sm:w-auto"
             >
-              Generate letter (DRAFT)
+              Generate letter
             </button>
           </aside>
         </div>
