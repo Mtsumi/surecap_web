@@ -6,12 +6,14 @@ import {
   BuildingAdmin,
   listAdminUsers,
   listBuildingsAdmin,
+  updateAdminUser,
 } from "@/lib/adminApi";
 import { adminUi } from "@/lib/adminUi";
 import { formatAdminFetchError } from "@/lib/adminFetchError";
 import { useAdminLocaleContext } from "../AdminLocaleContext";
 import { AddTeamMemberModal } from "./AddTeamMemberModal";
 import { DeactivateConfirmDialog } from "./DeactivateConfirmDialog";
+import { DeleteConfirmDialog } from "./DeleteConfirmDialog";
 import { EditTeamMemberModal } from "./EditTeamMemberModal";
 import { TeamDirectory } from "./TeamDirectory";
 
@@ -23,6 +25,7 @@ export default function TeamPage() {
   const [addOpen, setAddOpen] = useState(false);
   const [editUser, setEditUser] = useState<AdminUser | null>(null);
   const [deactivateUser, setDeactivateUser] = useState<AdminUser | null>(null);
+  const [deleteUser, setDeleteUser] = useState<AdminUser | null>(null);
 
   const load = async () => {
     const [u, b] = await Promise.all([listAdminUsers(), listBuildingsAdmin()]);
@@ -39,6 +42,15 @@ export default function TeamPage() {
     try {
       await load();
       setError(null);
+    } catch (e) {
+      setError(formatAdminFetchError(e, locale, t("teamError")));
+    }
+  };
+
+  const reactivate = async (user: AdminUser) => {
+    try {
+      await updateAdminUser(user.id, { active: true });
+      await refresh();
     } catch (e) {
       setError(formatAdminFetchError(e, locale, t("teamError")));
     }
@@ -69,6 +81,8 @@ export default function TeamPage() {
         locale={locale}
         onEdit={setEditUser}
         onDeactivate={setDeactivateUser}
+        onReactivate={(user) => void reactivate(user)}
+        onDelete={setDeleteUser}
       />
 
       {addOpen ? (
@@ -99,6 +113,16 @@ export default function TeamPage() {
           locale={locale}
           onClose={() => setDeactivateUser(null)}
           onDeactivated={refresh}
+        />
+      ) : null}
+
+      {deleteUser ? (
+        <DeleteConfirmDialog
+          user={deleteUser}
+          t={t}
+          locale={locale}
+          onClose={() => setDeleteUser(null)}
+          onDeleted={refresh}
         />
       ) : null}
     </>

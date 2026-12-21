@@ -31,6 +31,8 @@ export function TeamDirectory({
   locale,
   onEdit,
   onDeactivate,
+  onReactivate,
+  onDelete,
 }: {
   users: AdminUser[];
   buildings: BuildingAdmin[];
@@ -38,6 +40,8 @@ export function TeamDirectory({
   locale: Locale;
   onEdit: (user: AdminUser) => void;
   onDeactivate: (user: AdminUser) => void;
+  onReactivate: (user: AdminUser) => void;
+  onDelete: (user: AdminUser) => void;
 }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<TeamRoleFilter>("all");
@@ -151,13 +155,29 @@ export function TeamDirectory({
                     </button>
                   </div>
                 ) : (
-                  <button
-                    type="button"
-                    className={adminUi.btnSecondary + " !shrink-0 !px-3 !py-1.5 !text-xs"}
-                    onClick={() => onEdit(user)}
-                  >
-                    {t("teamEdit")}
-                  </button>
+                  <div className="flex shrink-0 flex-wrap gap-2">
+                    <button
+                      type="button"
+                      className={adminUi.btnSecondary + " !px-3 !py-1.5 !text-xs"}
+                      onClick={() => onEdit(user)}
+                    >
+                      {t("teamEdit")}
+                    </button>
+                    <button
+                      type="button"
+                      className={adminUi.btnPrimary + " !px-3 !py-1.5 !text-xs"}
+                      onClick={() => onReactivate(user)}
+                    >
+                      {t("teamReactivate")}
+                    </button>
+                    <button
+                      type="button"
+                      className={adminUi.btnDanger + " !px-3 !py-1.5 !text-xs"}
+                      onClick={() => onDelete(user)}
+                    >
+                      {t("teamDelete")}
+                    </button>
+                  </div>
                 )}
               </li>
             );
