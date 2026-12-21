@@ -813,6 +813,44 @@ export type TenantDirectoryBuilding = Pick<BuildingAdmin, "id" | "name"> & {
 
 export type TenantDirectoryItem = UnitTenantContact & { id: number };
 
+/** Fire safety (Steve Dec 2026): certificates + fire marshal notices per building. */
+export type FireSafetyDocType = "certificat" | "avis";
+
+export type FireSafetyDocument = {
+  path: string;
+  year: number;
+  doc_type: FireSafetyDocType;
+  due_date: string | null;
+  uploaded_at: string;
+  filename: string;
+  size: number | null;
+};
+
+export function listFireSafetyBuildings() {
+  return adminFetch<TenantDirectoryBuilding[]>("/admin/fire-safety/buildings");
+}
+
+export function listFireSafetyDocuments(buildingId: number) {
+  return adminFetch<FireSafetyDocument[]>(
+    `/admin/fire-safety/buildings/${buildingId}/documents`
+  );
+}
+
+export function uploadFireSafetyDocument(
+  buildingId: number,
+  data: { docType: FireSafetyDocType; year: number; dueDate?: string | null; file: File }
+) {
+  const form = new FormData();
+  form.append("doc_type", data.docType);
+  form.append("year", String(data.year));
+  if (data.dueDate) form.append("due_date", data.dueDate);
+  form.append("file", data.file, data.file.name || "document");
+  return adminFetch<FireSafetyDocument>(
+    `/admin/fire-safety/buildings/${buildingId}/documents`,
+    { method: "POST", body: form }
+  );
+}
+
 export function getMaintenanceTicketTenantContact(ticketId: number) {
   return adminFetch<UnitTenantContact>(
     `/maintenance/tickets/${ticketId}/tenant-contact`

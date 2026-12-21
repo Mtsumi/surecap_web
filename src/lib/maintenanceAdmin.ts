@@ -102,6 +102,28 @@ export function canAccessTenantDirectory(
 }
 
 /**
+ * Buildings page (Steve Dec 2026): super admin / classic admin (sees the full nav),
+ * plus assistant property managers. Building administrators, maintenance managers,
+ * staff and workers do not get it.
+ */
+export function canAccessBuildings(user: AdminUser | null | undefined): boolean {
+  if (!user?.active) return false;
+  if (user.is_super_admin) return true;
+  const roles = userRoles(user);
+  if (roles.length === 0) return true;
+  return roles.includes("assistant_property_manager");
+}
+
+/**
+ * Buildings › Fire safety (Steve Dec 2026): same people as Tenants —
+ * property managers, APM, maintenance manager, and building administrators
+ * (their own buildings only; the API enforces the building scope).
+ */
+export function canAccessFireSafety(user: AdminUser | null | undefined): boolean {
+  return canAccessTenantDirectory(user);
+}
+
+/**
  * Applications console (Steve Nov 2026):
  * APM + PA (building-scoped) + classic/super admin — not staff / MM / worker.
  * With several roles, any APM/PA role grants access.
