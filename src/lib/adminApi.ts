@@ -32,6 +32,7 @@ export type AdminUser = {
   login_emails?: string[] | null;
   created_at: string;
   updated_at: string;
+  contest_enabled?: boolean;
 };
 
 export type AdminLoginResponse = {
@@ -57,6 +58,7 @@ export type ApplicationListItem = {
   accepted_at?: string | null;
   rejection_email_sent_at?: string | null;
   updated_at?: string | null;
+  is_contest_test?: boolean;
 };
 
 export type ApplicationMember = {
@@ -206,6 +208,7 @@ export type ApplicationDetail = {
   janitor_reviewed_at?: string | null;
   /** True while draft/collecting/submitted — ops may attach ID/income docs. */
   docs_editable?: boolean;
+  is_contest_test?: boolean;
 };
 
 export type UploadQuality = {
@@ -390,12 +393,14 @@ export function listApplications(params?: {
   building_id?: number;
   limit?: number;
   offset?: number;
+  hide_contest_test?: boolean;
 }) {
   const q = new URLSearchParams();
   if (params?.status) q.set("status", params.status);
   if (params?.building_id) q.set("building_id", String(params.building_id));
   if (params?.limit) q.set("limit", String(params.limit));
   if (params?.offset) q.set("offset", String(params.offset));
+  if (params?.hide_contest_test) q.set("hide_contest_test", "true");
   const qs = q.toString();
   return adminFetch<ApplicationList>(`/admin/applications${qs ? `?${qs}` : ""}`);
 }
@@ -749,6 +754,7 @@ export type MaintenanceTicket = {
   created_at: string;
   updated_at: string;
   attachments: MaintenanceAttachment[];
+  is_contest_test?: boolean;
 };
 
 export type ProposeVisitInput = {
@@ -784,12 +790,14 @@ export function listMaintenanceTickets(params?: {
   status?: string;
   limit?: number;
   offset?: number;
+  hide_contest_test?: boolean;
 }) {
   const q = new URLSearchParams();
   if (params?.building_id != null) q.set("building_id", String(params.building_id));
   if (params?.status) q.set("status", params.status);
   if (params?.limit != null) q.set("limit", String(params.limit));
   if (params?.offset != null) q.set("offset", String(params.offset));
+  if (params?.hide_contest_test) q.set("hide_contest_test", "true");
   const qs = q.toString();
   return adminFetch<MaintenanceTicket[]>(
     `/maintenance/tickets${qs ? `?${qs}` : ""}`
@@ -965,6 +973,7 @@ export type MaintenanceBillReceipt = {
   sheet_synced_at: string | null;
   reviewed_at: string | null;
   reviewed_by_id: number | null;
+  is_contest_test?: boolean;
 };
 
 export type MaintenanceBillReceiptPage = {
@@ -982,6 +991,7 @@ export function listMaintenanceBills(params?: {
   date_to?: string;
   limit?: number;
   offset?: number;
+  hide_contest_test?: boolean;
 }) {
   const query = new URLSearchParams();
   if (params?.worker_id != null) query.set("worker_id", String(params.worker_id));
@@ -991,6 +1001,7 @@ export function listMaintenanceBills(params?: {
   if (params?.date_to) query.set("date_to", params.date_to);
   if (params?.limit != null) query.set("limit", String(params.limit));
   if (params?.offset != null) query.set("offset", String(params.offset));
+  if (params?.hide_contest_test) query.set("hide_contest_test", "true");
   const suffix = query.toString();
   return adminFetch<MaintenanceBillReceiptPage>(
     `/admin/maintenance/bills${suffix ? `?${suffix}` : ""}`
@@ -1205,4 +1216,85 @@ export function putMaintenanceNotifySettings(emails: string[]) {
     method: "PUT",
     body: JSON.stringify({ emails }),
   });
+}
+
+export type ContestScheduleTask = {
+  key: string;
+  unlock_day: number | null;
+  contest_roles: string[];
+  points: number;
+  cap: number;
+  title_fr: string;
+  title_en: string;
+  instructions_fr: string;
+  instructions_en: string;
+};
+
+export type ContestDraw = {
+  seed: string;
+  winner_user_id: number | null;
+  winner_email: string | null;
+  winner_display_name: string | null;
+  drawn_at: string;
+  already_drawn: boolean;
+  entries_snapshot: unknown;
+};
+
+export type ContestStatus = {
+  enabled: boolean;
+  live: boolean;
+  day: number | null;
+  starts_at: string | null;
+  ends_at: string | null;
+  tasks: ContestScheduleTask[];
+  draw: ContestDraw | null;
+};
+
+export type ContestLeaderboardRow = {
+  rank: number;
+  user_id: number;
+  display_name: string | null;
+  email: string;
+  roles: string[];
+  points: number;
+  entries: number;
+  last_activity: string | null;
+};
+
+export type ContestEvent = {
+  id: number;
+  action: string;
+  points: number;
+  ref_id: string;
+  created_at: string;
+  message: string | null;
+};
+
+export type ContestFeedbackItem = {
+  id: number;
+  user_id: number;
+  display_name: string | null;
+  email: string;
+  message: string;
+  created_at: string;
+};
+
+export function getContestStatus() {
+  return adminFetch<ContestStatus>("/admin/contest/status");
+}
+
+export function getContestLeaderboard() {
+  return adminFetch<ContestLeaderboardRow[]>("/admin/contest/leaderboard");
+}
+
+export function getContestUserEvents(userId: number) {
+  return adminFetch<ContestEvent[]>(`/admin/contest/users/${userId}/events`);
+}
+
+export function getContestFeedback() {
+  return adminFetch<ContestFeedbackItem[]>("/admin/contest/feedback");
+}
+
+export function runContestDraw() {
+  return adminFetch<ContestDraw>("/admin/contest/draw", { method: "POST" });
 }

@@ -19,6 +19,10 @@ import { adminUi } from "@/lib/adminUi";
 import { formatAdminFetchError } from "@/lib/adminFetchError";
 import { fetchMaintenanceAttachmentBlob } from "@/lib/maintenanceFiles";
 import type { AdminMessageKey } from "@/lib/adminI18n";
+import {
+  HidePracticeFilter,
+  PracticeDataBadge,
+} from "../../components/PracticeDataBadge";
 
 const PAGE_SIZE = 50;
 type ReviewFilter = "all" | "needs_review" | "reviewed";
@@ -166,6 +170,7 @@ export default function MaintenanceBillsPage() {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [hidePractice, setHidePractice] = useState(false);
   const closeDetailsButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -218,6 +223,7 @@ export default function MaintenanceBillsPage() {
         ...(reviewFilter !== "all" ? { reviewed: reviewFilter === "reviewed" } : {}),
         ...(dateFrom ? { date_from: dateFrom } : {}),
         ...(dateTo ? { date_to: dateTo } : {}),
+        ...(hidePractice ? { hide_contest_test: true } : {}),
         limit: PAGE_SIZE,
         offset,
       });
@@ -237,7 +243,7 @@ export default function MaintenanceBillsPage() {
     } finally {
       setLoading(false);
     }
-  }, [buildingId, dateFrom, dateTo, isSuper, locale, offset, reviewFilter, t, workerId]);
+  }, [buildingId, dateFrom, dateTo, hidePractice, isSuper, locale, offset, reviewFilter, t, workerId]);
 
   useEffect(() => {
     void loadBills();
@@ -319,6 +325,15 @@ export default function MaintenanceBillsPage() {
           {formatTemplate(t("maintenanceBillsCount"), { count: total })}
         </p>
       </div>
+
+      <HidePracticeFilter
+        checked={hidePractice}
+        onChange={(next) => {
+          setHidePractice(next);
+          setOffset(0);
+        }}
+        t={t}
+      />
 
       <button
         type="button"
@@ -462,6 +477,7 @@ export default function MaintenanceBillsPage() {
                       </span>
                     </span>
                     <span className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                      {bill.is_contest_test ? <PracticeDataBadge t={t} /> : null}
                       <span className={bill.reviewed_at ? "rounded-full bg-emerald-50 px-2 py-1 text-emerald-800" : "rounded-full bg-amber-50 px-2 py-1 text-amber-900"}>
                         {bill.reviewed_at ? t("maintenanceBillsReviewed") : t("maintenanceBillsNeedsReview")}
                       </span>
@@ -521,9 +537,12 @@ export default function MaintenanceBillsPage() {
                 aria-label={t("maintenanceBillsReceipt")}
               >
                 <header className="flex items-center justify-between gap-3">
-                  <h2 id="maintenance-bill-details-title" className="font-semibold text-[var(--ml-ink)]">
-                    {t("maintenanceBillsDetailsTitle")}
-                  </h2>
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    <h2 id="maintenance-bill-details-title" className="font-semibold text-[var(--ml-ink)]">
+                      {t("maintenanceBillsDetailsTitle")}
+                    </h2>
+                    {selected.is_contest_test ? <PracticeDataBadge t={t} /> : null}
+                  </div>
                   <button
                     type="button"
                     ref={closeDetailsButtonRef}
