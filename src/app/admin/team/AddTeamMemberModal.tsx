@@ -53,6 +53,11 @@ export function AddTeamMemberModal({
         ? extraRoles.filter((r) => r !== fields.maintenance_role)
         : [];
       const loginEmails = parseLoginEmails(loginEmailsText);
+      if (accessNeedsBuildings(access, effectiveExtras) && buildingIds.length === 0) {
+        setError(t("teamBuildingsRequired"));
+        setBusy(false);
+        return;
+      }
       await createAdminUser({
         email: email.trim(),
         password,
@@ -265,7 +270,10 @@ export function AddTeamMemberModal({
           <ExtraAccessFields
             mainRole={access}
             extraRoles={extraRoles}
-            onExtraRolesChange={setExtraRoles}
+            onExtraRolesChange={(roles) => {
+              setExtraRoles(roles);
+              if (!accessNeedsBuildings(access, roles)) setBuildingIds([]);
+            }}
             loginEmailsText={loginEmailsText}
             onLoginEmailsTextChange={setLoginEmailsText}
             disabled={busy}
