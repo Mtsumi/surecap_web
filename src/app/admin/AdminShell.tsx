@@ -10,6 +10,7 @@ import {
   canAccessApplications,
   canAccessMaintenance,
   canAccessTenantDirectory,
+  contestNavVisible,
   isApplicationsPlusMaintenanceNav,
   isMaintenanceOnlyUser,
   maintenanceRoleLabel,
@@ -143,6 +144,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       const allowed =
         pathname.startsWith("/admin/applications") ||
         pathname.startsWith("/admin/maintenance") ||
+        (pathname.startsWith("/admin/contest") && contestNavVisible(user)) ||
         pathname.startsWith("/admin/notifications") ||
         pathname.startsWith("/admin/account") ||
         pathname.startsWith("/admin/login");
@@ -182,6 +184,9 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
 
   const maintenanceOnly = isMaintenanceOnlyUser(user);
   const appsPlusMaintenance = isApplicationsPlusMaintenanceNav(user);
+  const contestLink = contestNavVisible(user)
+    ? [{ href: "/admin/contest", label: t("navContest") }]
+    : [];
 
   const fullNav: {
     href: string;
@@ -200,6 +205,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
           ...(canAccessApplications(user)
             ? [{ href: "/admin/applications", label: t("navApplications") }]
             : []),
+          ...contestLink,
           ...(canAccessMaintenance(user)
             ? [{ href: "/admin/maintenance", label: t("navMaintenance") }]
             : []),
@@ -212,6 +218,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
           ...(canAccessApplications(user)
             ? [{ href: "/admin/applications", label: t("navApplications") }]
             : []),
+          ...contestLink,
           { href: "/admin/buildings", label: t("navBuildings") },
           { href: "/admin/listings", label: t("navListingQr") },
           ...(canAccessMaintenance(user)

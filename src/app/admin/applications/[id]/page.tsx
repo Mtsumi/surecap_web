@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import AdminField from "../../components/AdminField";
 import AdminCollapsible from "../../components/AdminCollapsible";
+import { PracticeDataBadge } from "../../components/PracticeDataBadge";
 import {
   ApplicationDetail,
   ApplicationJob,
@@ -780,9 +781,12 @@ export default function ApplicationDetailPage() {
               </h1>
               <p className={adminUi.pageSubtitle}>{metaParts.join(" · ")}</p>
             </div>
-            <span className={applicationStatusClass(app.status)}>
-              {applicationStatusLabel(app.status, locale)}
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              {app.is_contest_test ? <PracticeDataBadge t={t} /> : null}
+              <span className={applicationStatusClass(app.status)}>
+                {applicationStatusLabel(app.status, locale)}
+              </span>
+            </div>
           </div>
 
           {!showTimeline && !showStrip && statusTimestamp ? (

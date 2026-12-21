@@ -24,6 +24,10 @@ import {
   isUnassignedMaintenanceTicket,
   partitionMaintenanceList,
 } from "@/lib/maintenanceTicketSections";
+import {
+  HidePracticeFilter,
+  PracticeDataBadge,
+} from "../components/PracticeDataBadge";
 
 type StatusFilter = "" | "unassigned" | (typeof MAINTENANCE_STATUSES)[number];
 
@@ -64,6 +68,7 @@ function TicketRow({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {ticket.is_contest_test ? <PracticeDataBadge t={t} /> : null}
           {isUnassignedMaintenanceTicket(ticket) ? (
             <span className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-900">
               {t("maintenanceNeedsAssign")}
@@ -88,6 +93,7 @@ export default function MaintenanceListPage() {
   const [buildings, setBuildings] = useState<BuildingAdmin[]>([]);
   const [isSuper, setIsSuper] = useState(false);
   const [meLoaded, setMeLoaded] = useState(false);
+  const [hidePractice, setHidePractice] = useState(false);
 
   useEffect(() => {
     adminMe()
@@ -111,6 +117,7 @@ export default function MaintenanceListPage() {
       limit: 100,
       ...(apiStatus ? { status: apiStatus } : {}),
       ...(buildingId ? { building_id: buildingId } : {}),
+      ...(hidePractice ? { hide_contest_test: true } : {}),
     })
       .then((data) => {
         if (cancelled) return;
@@ -127,7 +134,7 @@ export default function MaintenanceListPage() {
     return () => {
       cancelled = true;
     };
-  }, [statusFilter, buildingId, locale, t]);
+  }, [statusFilter, buildingId, hidePractice, locale, t]);
 
   const visibleItems = useMemo(() => {
     if (statusFilter === "unassigned") {
@@ -191,6 +198,12 @@ export default function MaintenanceListPage() {
           ) : null}
         </div>
       </div>
+
+      <HidePracticeFilter
+        checked={hidePractice}
+        onChange={setHidePractice}
+        t={t}
+      />
 
       <div className="-mx-1 mt-4 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible">
         {filterOptions.map((opt) => (

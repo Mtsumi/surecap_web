@@ -31,6 +31,7 @@ import {
   maintenanceWorkerDisplayName, hasAnyRole } from "@/lib/maintenanceAdmin";
 import MaintenanceAttachmentThumb from "../MaintenanceAttachmentThumb";
 import MaintenancePhotoInputs from "../MaintenancePhotoInputs";
+import { PracticeDataBadge } from "../../components/PracticeDataBadge";
 
 function ticketLocation(ticket: MaintenanceTicket): string {
   if (ticket.location_kind === "unit") {
@@ -259,9 +260,12 @@ export default function MaintenanceDetailPage() {
         <h1 className={adminUi.pageTitle}>
           {t("maintenanceDetailTitle").replace("{id}", String(ticket.id))}
         </h1>
-        <span className={maintenanceStatusClass(ticket.status)}>
-          {maintenanceStatusLabel(ticket.status, locale)}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          {ticket.is_contest_test ? <PracticeDataBadge t={t} /> : null}
+          <span className={maintenanceStatusClass(ticket.status)}>
+            {maintenanceStatusLabel(ticket.status, locale)}
+          </span>
+        </div>
       </div>
 
       {error ? <p className={`${adminUi.alertError} mt-4`}>{error}</p> : null}
