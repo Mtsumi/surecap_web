@@ -1,6 +1,6 @@
 import type { AdminUser } from "@/lib/adminApi";
 import type { AdminMessageKey } from "@/lib/adminI18n";
-import { maintenanceRoleLabel } from "@/lib/maintenanceAdmin";
+import { maintenanceRoleLabel, userRoles } from "@/lib/maintenanceAdmin";
 import type { Locale } from "@/lib/i18n";
 
 export type TeamRoleFilter =
@@ -130,9 +130,9 @@ export const EXTRA_ROLE_OPTIONS = [
   "worker",
 ] as const;
 
-/** Extra roles only make sense on top of a maintenance main role. */
+/** Extra roles can sit on top of a main role, including super admin. */
 export function accessAllowsExtraRoles(access: TeamAccessValue): boolean {
-  return access !== "super_admin" && access !== "apps_only";
+  return access !== "apps_only";
 }
 
 export function extraRolesFromUser(user: AdminUser): string[] {
@@ -156,23 +156,18 @@ export function matchesTeamFilter(
 ): boolean {
   if (filter === "all") return true;
   if (filter === "super") return user.is_super_admin;
-  const role = user.maintenance_role;
+  const roles = userRoles(user);
   if (filter === "property") {
-    return (
-      !user.is_super_admin &&
-      (role === "property_administrator" ||
-        role === "janitor" ||
-        role === "assistant_property_manager")
+    return roles.some(
+      (role) =>
+        role === "property_administrator" || role === "assistant_property_manager"
     );
   }
   if (filter === "maintenance") {
-    return (
-      !user.is_super_admin &&
-      (role === "maintenance_manager" || role === "staff")
-    );
+    return roles.some((role) => role === "maintenance_manager" || role === "staff");
   }
   if (filter === "workers") {
-    return !user.is_super_admin && role === "worker";
+    return roles.includes("worker");
   }
   return true;
 }
@@ -182,7 +177,8 @@ export function matchesTeamSearch(user: AdminUser, query: string): boolean {
   if (!q) return true;
   const name = (user.display_name ?? "").toLowerCase();
   const email = user.email.toLowerCase();
-  return name.includes(q) || email.includes(q);
+  if (name.includes(q) || email.includes(q)) return true;
+  return (user.login_emails ?? []).some((alias) => alias.toLowerCase().includes(q));
 }
 
 export function teamMemberDisplayName(user: AdminUser): string {
@@ -195,9 +191,11 @@ export function teamRoleBadgeLabel(
   locale: Locale,
   t: (key: AdminMessageKey) => string
 ): string {
-  if (user.is_super_admin) return t("teamSuperAdmin");
+  const extras = extraRolesFromUser(user).map((r) => maintenanceRoleLabel(r, locale));
+  if (user.is_super_admin) {
+    return extras.length ? [t("teamSuperAdmin"), ...extras].join(" + ") : t("teamSuperAdmin");
+  }
   if (user.maintenance_role) {
-    const extras = extraRolesFromUser(user).map((r) => maintenanceRoleLabel(r, locale));
     return [maintenanceRoleLabel(user.maintenance_role, locale), ...extras].join(" + ");
   }
   return t("teamRoleLabelAppsOnly");

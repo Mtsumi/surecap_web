@@ -649,6 +649,18 @@ export const adminMessages = {
     teamDeactivateConfirm:
       "Désactiver {email}? Cette personne ne pourra plus se connecter.",
     teamDeactivateConfirmBtn: "Désactiver le compte",
+    teamReactivate: "Réactiver",
+    teamDelete: "Supprimer",
+    teamDeleteTitle: "Supprimer définitivement",
+    teamDeleteConfirm:
+      "Supprimer définitivement {email}? Cette action retire le compte de l'équipe.",
+    teamDeleteConfirmBtn: "Supprimer définitivement",
+    teamDeleteHint:
+      "Le courriel est libéré et peut être ajouté à un autre profil. L'historique d'entretien est conservé.",
+    teamBuildingsRequired:
+      "Choisissez au moins un immeuble pour le rôle d'administrateur d'immeuble.",
+    teamLockedSuperHint:
+      "Le super admin reste en place. Vous pouvez ajouter des rôles supplémentaires (entretien, administrateur d'immeuble, etc.).",
     teamError: "Erreur",
     appDetailBack: "← Demandes",
     appDetailTitle: "Demande #{id}",
@@ -1437,6 +1449,18 @@ export const adminMessages = {
     teamDeactivateConfirm:
       "Deactivate {email}? They will no longer be able to sign in.",
     teamDeactivateConfirmBtn: "Deactivate account",
+    teamReactivate: "Reactivate",
+    teamDelete: "Delete",
+    teamDeleteTitle: "Delete permanently",
+    teamDeleteConfirm:
+      "Permanently delete {email}? This removes the account from the team.",
+    teamDeleteConfirmBtn: "Delete permanently",
+    teamDeleteHint:
+      "Their email is freed and can be added to another profile. Maintenance history is kept.",
+    teamBuildingsRequired:
+      "Choose at least one building for the building administrator role.",
+    teamLockedSuperHint:
+      "Super admin access stays. You can add extra roles (maintenance manager, building administrator, and so on).",
     teamError: "Error",
     appDetailBack: "← Applications",
     appDetailTitle: "Application #{id}",

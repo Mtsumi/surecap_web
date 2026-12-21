@@ -699,6 +699,12 @@ export function updateAdminUser(
   });
 }
 
+export function deleteAdminUser(id: number) {
+  return adminFetch<{ id: number }>(`/admin/users/${id}`, {
+    method: "DELETE",
+  });
+}
+
 export type MaintenanceAttachment = {
   id: number;
   kind: string;

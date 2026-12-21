@@ -52,7 +52,7 @@ export function EditTeamMemberModal({
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (busy || !user.active) return;
+    if (busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -60,17 +60,18 @@ export function EditTeamMemberModal({
       const effectiveExtras = accessAllowsExtraRoles(access)
         ? extraRoles.filter((r) => r !== fields.maintenance_role)
         : [];
+      if (accessNeedsBuildings(access, effectiveExtras) && buildingIds.length === 0) {
+        setError(t("teamBuildingsRequired"));
+        setBusy(false);
+        return;
+      }
       await updateAdminUser(user.id, {
         display_name: displayName.trim() || null,
-        ...(lockedSuper
-          ? {}
-          : {
-              maintenance_role: fields.maintenance_role,
-              janitor_building_ids: accessNeedsBuildings(access, effectiveExtras)
-                ? buildingIds
-                : null,
-              extra_maintenance_roles: effectiveExtras.length ? effectiveExtras : null,
-            }),
+        extra_maintenance_roles: effectiveExtras.length ? effectiveExtras : null,
+        janitor_building_ids: accessNeedsBuildings(access, effectiveExtras)
+          ? buildingIds
+          : null,
+        ...(lockedSuper ? {} : { maintenance_role: fields.maintenance_role }),
         login_emails: (() => {
           const emails = parseLoginEmails(loginEmailsText);
           return emails.length ? emails : null;
@@ -99,16 +100,14 @@ export function EditTeamMemberModal({
           >
             {t("teamCancel")}
           </button>
-          {user.active ? (
-            <button
-              type="submit"
-              form="edit-team-member-form"
-              className={adminUi.btnPrimary}
-              disabled={busy}
-            >
-              {busy ? t("loading") : t("teamSaveChanges")}
-            </button>
-          ) : null}
+          <button
+            type="submit"
+            form="edit-team-member-form"
+            className={adminUi.btnPrimary}
+            disabled={busy}
+          >
+            {busy ? t("loading") : t("teamSaveChanges")}
+          </button>
         </div>
       }
     >
@@ -130,7 +129,7 @@ export function EditTeamMemberModal({
             value={displayName}
             onChange={(e) => setDisplayName(e.target.value)}
             className={adminUi.input}
-            disabled={busy || !user.active}
+            disabled={busy}
           />
         </label>
 
@@ -140,32 +139,38 @@ export function EditTeamMemberModal({
             setAccess(v);
             if (!accessNeedsBuildings(v, extraRoles)) setBuildingIds([]);
           }}
-          disabled={busy || !user.active || lockedSuper}
+          disabled={busy || lockedSuper}
           lockedSuper={lockedSuper}
           hideSuper={!lockedSuper}
           t={t}
           locale={locale}
         />
+        {lockedSuper ? (
+          <p className="text-xs text-[var(--ml-steel)]">{t("teamLockedSuperHint")}</p>
+        ) : null}
 
-        {!lockedSuper && accessAllowsExtraRoles(access) ? (
+        {accessAllowsExtraRoles(access) ? (
           <ExtraAccessFields
             mainRole={access}
             extraRoles={extraRoles}
-            onExtraRolesChange={setExtraRoles}
+            onExtraRolesChange={(roles) => {
+              setExtraRoles(roles);
+              if (!accessNeedsBuildings(access, roles)) setBuildingIds([]);
+            }}
             loginEmailsText={loginEmailsText}
             onLoginEmailsTextChange={setLoginEmailsText}
-            disabled={busy || !user.active}
+            disabled={busy}
             t={t}
             locale={locale}
           />
         ) : null}
 
-        {!lockedSuper && accessNeedsBuildings(access, extraRoles) ? (
+        {accessNeedsBuildings(access, extraRoles) ? (
           <BuildingsChecklist
             buildings={buildings}
             selectedIds={buildingIds}
             onChange={setBuildingIds}
-            disabled={busy || !user.active}
+            disabled={busy}
             t={t}
           />
         ) : null}
