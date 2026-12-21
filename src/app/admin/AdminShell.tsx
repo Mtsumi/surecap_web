@@ -8,6 +8,7 @@ import { clearAdminToken, isAdminLoggedIn } from "@/lib/adminAuth";
 import { adminLoginHref } from "@/lib/adminLoginRedirect";
 import {
   canAccessApplications,
+  canAccessBuildings,
   canAccessFireSafety,
   canAccessMaintenance,
   canAccessTenantDirectory,
@@ -147,6 +148,9 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         pathname.startsWith("/admin/applications") ||
         pathname.startsWith("/admin/maintenance") ||
         (pathname.startsWith(FIRE_SAFETY_HREF) && canAccessFireSafety(user)) ||
+        (pathname.startsWith("/admin/buildings") &&
+          !pathname.startsWith(FIRE_SAFETY_HREF) &&
+          canAccessBuildings(user)) ||
         pathname.startsWith("/admin/notifications") ||
         pathname.startsWith("/admin/account") ||
         pathname.startsWith("/admin/login");
@@ -209,13 +213,19 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
           ...(canAccessApplications(user)
             ? [{ href: "/admin/applications", label: t("navApplications") }]
             : []),
+          ...(canAccessBuildings(user)
+            ? [{ href: "/admin/buildings", label: t("navBuildings") }]
+            : []),
+          ...(canAccessBuildings(user) && canAccessFireSafety(user)
+            ? [{ href: FIRE_SAFETY_HREF, label: t("navFireSafety"), sub: true }]
+            : []),
           ...(canAccessMaintenance(user)
             ? [{ href: "/admin/maintenance", label: t("navMaintenance") }]
             : []),
           ...(canAccessTenantDirectory(user)
             ? [{ href: "/admin/tenants", label: t("navTenants") }]
             : []),
-          ...(canAccessFireSafety(user)
+          ...(!canAccessBuildings(user) && canAccessFireSafety(user)
             ? [{ href: FIRE_SAFETY_HREF, label: t("navFireSafety") }]
             : []),
           { href: "/admin/account", label: t("navAccount") },
