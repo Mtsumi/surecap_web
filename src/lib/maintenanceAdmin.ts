@@ -18,6 +18,7 @@ export const MAINTENANCE_STATUSES = [
   "acknowledged",
   "assigned",
   "awaiting_tenant",
+  "waiting",
   "scheduled",
   "in_progress",
   "pending_manager_close",
@@ -192,6 +193,7 @@ const STATUS_LABEL_FR: Record<string, string> = {
   acknowledged: "Accusé réception",
   assigned: "Assigné",
   awaiting_tenant: "En attente locataire",
+  waiting: "En attente prochaine visite",
   scheduled: "Planifié",
   in_progress: "En cours",
   pending_manager_close: "En attente de revue",
@@ -206,6 +208,7 @@ const STATUS_LABEL_EN: Record<string, string> = {
   acknowledged: "Acknowledged",
   assigned: "Assigned",
   awaiting_tenant: "Awaiting tenant",
+  waiting: "Waiting for next visit",
   scheduled: "Scheduled",
   in_progress: "In progress",
   pending_manager_close: "Awaiting review",
@@ -293,7 +296,15 @@ export function maintenanceStatusClass(status: string): string {
     pending_owner: "admin-status admin-status-collecting",
     declined: "admin-status admin-status-rejected",
     open: "admin-status admin-status-submitted",
+    waiting: "admin-status admin-status-collecting",
     closed: "admin-status admin-status-accepted",
   };
   return map[status] ?? "admin-status admin-status-draft";
+}
+
+/** Visit booked, tenant will be away, worker should bring keys. */
+export function tenantNotHomeEntryAllowed(
+  reply: string | null | undefined
+): boolean {
+  return (reply || "").trim().toLowerCase() === "absent";
 }
