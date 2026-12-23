@@ -628,7 +628,7 @@ export const adminMessages = {
     maintenanceTenantContactEmails: "Courriels",
     maintenanceProposeVisitTitle: "Proposer une visite",
     maintenanceProposeVisitHint:
-      "Créneau max. 24 h. Logement vacant : pas d'avis locataire. Sinon, courriel Oui/Non.",
+      "Créneau max. 24 h. Logement vacant : pas d'avis locataire. Sinon, le locataire reçoit trois choix.",
     maintenanceProposeVisitVacant: "Logement vacant (pas d'avis)",
     maintenanceProposeVisitEmail: "Courriel du locataire",
     maintenanceProposeVisitStart: "Début",
@@ -636,6 +636,9 @@ export const adminMessages = {
     maintenanceProposeVisitSubmit: "Envoyer / planifier",
     maintenanceProposeVisitWaiting: "En attente du locataire",
     maintenanceProposeVisitDeclined: "Locataire a refusé — proposez un nouveau créneau",
+    maintenanceProposeVisitNextVisit:
+      "Locataire indisponible. Le billet attend votre prochaine visite dans cet immeuble.",
+    maintenanceTenantNotHomeEntry: "Locataire absent, entrée autorisée",
     maintenanceProposeVisitScheduled: "Visite planifiée",
     maintenanceProposeVisitReschedule: "Replanifier",
     maintenanceProposeVisitCancelReschedule: "Annuler",
@@ -1507,7 +1510,7 @@ export const adminMessages = {
     maintenanceTenantContactEmails: "Emails",
     maintenanceProposeVisitTitle: "Propose a visit",
     maintenanceProposeVisitHint:
-      "Window max 24h. Vacant skips tenant notice; otherwise email Yes/No.",
+      "Window max 24h. Vacant skips tenant notice; otherwise the tenant gets three choices.",
     maintenanceProposeVisitVacant: "Vacant unit (no notice)",
     maintenanceProposeVisitEmail: "Tenant email",
     maintenanceProposeVisitStart: "Start",
@@ -1515,6 +1518,9 @@ export const adminMessages = {
     maintenanceProposeVisitSubmit: "Send / schedule",
     maintenanceProposeVisitWaiting: "Waiting for tenant",
     maintenanceProposeVisitDeclined: "Tenant declined — propose a new window",
+    maintenanceProposeVisitNextVisit:
+      "Tenant unavailable. This ticket is waiting for your next visit to this building.",
+    maintenanceTenantNotHomeEntry: "Tenant not home, entry allowed",
     maintenanceProposeVisitScheduled: "Visit scheduled",
     maintenanceProposeVisitReschedule: "Reschedule",
     maintenanceProposeVisitCancelReschedule: "Cancel",

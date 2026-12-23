@@ -28,7 +28,10 @@ import {
   maintenanceStatusClass,
   maintenanceStatusLabel,
   maintenanceWorkerPickerLabel,
-  maintenanceWorkerDisplayName, hasAnyRole } from "@/lib/maintenanceAdmin";
+  maintenanceWorkerDisplayName,
+  hasAnyRole,
+  tenantNotHomeEntryAllowed,
+} from "@/lib/maintenanceAdmin";
 import MaintenanceAttachmentThumb from "../MaintenanceAttachmentThumb";
 import MaintenancePhotoInputs from "../MaintenancePhotoInputs";
 import { PracticeDataBadge } from "../../components/PracticeDataBadge";
@@ -262,6 +265,11 @@ export default function MaintenanceDetailPage() {
         </h1>
         <div className="flex flex-wrap items-center gap-2">
           {ticket.is_contest_test ? <PracticeDataBadge t={t} /> : null}
+          {tenantNotHomeEntryAllowed(ticket.tenant_reply) ? (
+            <span className="rounded-full border border-[#e7e0d6] bg-[#f6f3ee] px-2 py-0.5 text-xs font-semibold text-[#8b4513]">
+              {t("maintenanceTenantNotHomeEntry")}
+            </span>
+          ) : null}
           <span className={maintenanceStatusClass(ticket.status)}>
             {maintenanceStatusLabel(ticket.status, locale)}
           </span>
@@ -470,6 +478,11 @@ export default function MaintenanceDetailPage() {
           ) : ticket.visit_notify_email ? (
             <p className="text-sm text-[var(--ml-steel)]">{ticket.visit_notify_email}</p>
           ) : null}
+          {tenantNotHomeEntryAllowed(ticket.tenant_reply) ? (
+            <p className="text-sm font-medium text-[#8b4513]">
+              {t("maintenanceTenantNotHomeEntry")}
+            </p>
+          ) : null}
           <button
             type="button"
             className={adminUi.btnSecondary}
@@ -483,6 +496,7 @@ export default function MaintenanceDetailPage() {
       {isAssignee &&
       (ticket.status === "assigned" ||
         ticket.status === "awaiting_tenant" ||
+        ticket.status === "waiting" ||
         (ticket.status === "scheduled" && rescheduleOpen)) ? (
         <div className={`${adminUi.card} ${adminUi.cardPad} mt-6 space-y-4`}>
           <h2 className={adminUi.sectionTitle}>
@@ -496,6 +510,11 @@ export default function MaintenanceDetailPage() {
               {ticket.tenant_reply === "no"
                 ? t("maintenanceProposeVisitDeclined")
                 : t("maintenanceProposeVisitWaiting")}
+            </p>
+          ) : null}
+          {ticket.status === "waiting" ? (
+            <p className="text-sm text-[var(--ml-steel)]">
+              {t("maintenanceProposeVisitNextVisit")}
             </p>
           ) : null}
           {ticket.status === "scheduled" ? (

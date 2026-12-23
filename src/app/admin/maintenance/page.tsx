@@ -19,6 +19,7 @@ import {
   maintenanceCategoryLabel,
   maintenanceStatusClass,
   maintenanceStatusLabel,
+  tenantNotHomeEntryAllowed,
 } from "@/lib/maintenanceAdmin";
 import {
   isUnassignedMaintenanceTicket,
@@ -72,6 +73,11 @@ function TicketRow({
           {isUnassignedMaintenanceTicket(ticket) ? (
             <span className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-900">
               {t("maintenanceNeedsAssign")}
+            </span>
+          ) : null}
+          {tenantNotHomeEntryAllowed(ticket.tenant_reply) ? (
+            <span className="rounded-full border border-[#e7e0d6] bg-[#f6f3ee] px-2 py-0.5 text-xs font-semibold text-[#8b4513]">
+              {t("maintenanceTenantNotHomeEntry")}
             </span>
           ) : null}
           <span className={maintenanceStatusClass(ticket.status)}>
