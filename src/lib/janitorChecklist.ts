@@ -40,7 +40,19 @@ export type DueDiligenceMember = {
   previous_landlord_phone?: string | null;
   no_previous_landlord_contact?: boolean;
   facebook_url?: string | null;
-  identity?: { id_document_id?: number | null } | null;
+  identity?: {
+    id_document_id?: number | null;
+    applies?: boolean;
+    ready_for_accept?: boolean;
+  } | null;
+};
+
+export type CreditCheckMissingKey = "identity" | MemberChecklistTick;
+
+export type CreditCheckMemberGap = {
+  memberId: number;
+  name: string;
+  missing: CreditCheckMissingKey[];
 };
 
 export const EMPTY_MEMBER_FLAGS: MemberChecklistFlags = {
@@ -167,6 +179,39 @@ export function checklistComplete(
     const flags = flagsForMember(checklist, member.id);
     return memberChecklistKeys(member).every((key) => flags[key]);
   });
+}
+
+/** Identity + per-applicant ticks still blocking "Ready for credit check". */
+export function creditCheckGaps(
+  checklist: JanitorReviewChecklist,
+  members: DueDiligenceMember[]
+): CreditCheckMemberGap[] {
+  const targets = checklistTargetMembers(members);
+  const byId = new Map<number, CreditCheckMemberGap>();
+
+  const gapFor = (member: DueDiligenceMember): CreditCheckMemberGap => {
+    const existing = byId.get(member.id);
+    if (existing) return existing;
+    const created = { memberId: member.id, name: member.name, missing: [] };
+    byId.set(member.id, created);
+    return created;
+  };
+
+  for (const member of members) {
+    if (member.identity?.applies && member.identity.ready_for_accept === false) {
+      gapFor(member).missing.push("identity");
+    }
+  }
+
+  for (const member of targets) {
+    const flags = flagsForMember(checklist, member.id);
+    const gap = gapFor(member);
+    for (const key of memberChecklistKeys(member)) {
+      if (!flags[key]) gap.missing.push(key);
+    }
+  }
+
+  return Array.from(byId.values()).filter((gap) => gap.missing.length > 0);
 }
 
 export function telHref(phone: string | null | undefined): string | null {

@@ -115,9 +115,9 @@ export function canAccessApplications(user: AdminUser | null | undefined): boole
   return roles.some((r) => APPLICATION_ROLES.has(r));
 }
 
-/** Admin contest console: same people as Applications, while CONTEST_ENABLED. */
+/** Admin contest page: every active staff account, while CONTEST_ENABLED. */
 export function contestNavVisible(user: AdminUser | null | undefined): boolean {
-  return Boolean(user?.contest_enabled) && canAccessApplications(user);
+  return Boolean(user?.active) && Boolean(user?.contest_enabled);
 }
 
 /** Post-login / index landing — never send staff/MM/worker to Applications. */

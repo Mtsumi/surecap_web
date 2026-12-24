@@ -39,6 +39,7 @@ import MemberIdentityPanel, {
   IdentityUnlockStrip,
 } from "@/app/admin/components/MemberIdentityPanel";
 import MemberDueDiligenceChecks from "@/app/admin/components/MemberDueDiligenceChecks";
+import CreditCheckReadyHint from "@/app/admin/components/CreditCheckReadyHint";
 import LocaleToggle from "@/components/LocaleToggle";
 import { useAdminCopy } from "@/app/admin/AdminLocaleContext";
 import type { AdminMessageKey } from "@/lib/adminI18n";
@@ -538,6 +539,7 @@ export default function ReviewForm({ token }: { token: string }) {
   const { locale, setLocale, t } = useAdminCopy();
   const [review, setReview] = useState<JanitorReview | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [creditCheckError, setCreditCheckError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [showRefuse, setShowRefuse] = useState(false);
@@ -706,6 +708,7 @@ export default function ReviewForm({ token }: { token: string }) {
   ): Promise<void> {
     setSubmitting(true);
     setError(null);
+    if (action === "request_credit_check") setCreditCheckError(null);
     try {
       const updated = await submitJanitorReview(token, {
         action,
@@ -729,7 +732,9 @@ export default function ReviewForm({ token }: { token: string }) {
       setShowRefuse(false);
       setShowOffer(false);
     } catch (err: unknown) {
-      setError(formatAdminFetchError(err, locale, t("reviewUpdateFailed")));
+      const message = formatAdminFetchError(err, locale, t("reviewUpdateFailed"));
+      setError(message);
+      if (action === "request_credit_check") setCreditCheckError(message);
     } finally {
       setSubmitting(false);
     }
@@ -999,18 +1004,27 @@ export default function ReviewForm({ token }: { token: string }) {
 
       {review.stage === "janitor" ? (
         <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-start">
-          <button
-            type="button"
-            disabled={
-              !allChecked ||
-              submitting ||
-              review.identity?.ready_for_accept === false
-            }
-            className={`${adminUi.btnPrimary} disabled:opacity-50`}
-            onClick={() => void runAction("request_credit_check")}
-          >
-            {t("reviewReadyForCredit")}
-          </button>
+          <div>
+            <button
+              type="button"
+              disabled={
+                !allChecked ||
+                submitting ||
+                review.identity?.ready_for_accept === false
+              }
+              className={`${adminUi.btnPrimary} disabled:opacity-50`}
+              onClick={() => void runAction("request_credit_check")}
+            >
+              {t("reviewReadyForCredit")}
+            </button>
+            <CreditCheckReadyHint
+              checklist={checklist}
+              members={review.members}
+              identityReady={review.identity?.ready_for_accept !== false}
+              checklistComplete={allChecked}
+              requestError={creditCheckError}
+            />
+          </div>
         </div>
       ) : null}
 
