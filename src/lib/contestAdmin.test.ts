@@ -4,11 +4,13 @@ import {
   contestDayIndex,
   contestPhase,
   contestSummaryStats,
+  contestTaskDone,
   formatContestCalendarDay,
   groupContestTasksByDay,
   isContestStaffParticipant,
   mergeLeaderboardWithParticipants,
   sortFeedbackNewestFirst,
+  unlockedContestTasks,
 } from "./contestAdmin";
 
 const user = (over: Partial<AdminUser>): AdminUser => ({
@@ -147,6 +149,38 @@ describe("sortFeedbackNewestFirst", () => {
       { id: 2, created_at: "2026-12-22T10:00:00.000Z" },
     ]);
     expect(sorted.map((item) => item.id)).toEqual([2, 1]);
+  });
+});
+
+describe("unlockedContestTasks", () => {
+  it("keeps only unlocked tasks and treats cap progress as done", () => {
+    const tasks = [
+      {
+        key: "first_login",
+        title_fr: "Connexion",
+        title_en: "Login",
+        instructions_fr: "",
+        instructions_en: "",
+        points: 20,
+        cap: 1,
+        done_today: 1,
+        unlocked: true,
+      },
+      {
+        key: "repair_logged",
+        title_fr: "Reparation",
+        title_en: "Repair",
+        instructions_fr: "",
+        instructions_en: "",
+        points: 10,
+        cap: 2,
+        done_today: 1,
+        unlocked: false,
+      },
+    ];
+    expect(unlockedContestTasks(tasks).map((task) => task.key)).toEqual(["first_login"]);
+    expect(contestTaskDone(tasks[0])).toBe(true);
+    expect(contestTaskDone(tasks[1])).toBe(false);
   });
 });
 

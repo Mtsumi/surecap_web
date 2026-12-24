@@ -1250,6 +1250,29 @@ export type ContestStatus = {
   draw: ContestDraw | null;
 };
 
+/** GET /contest/me — personal points and today's tasks for any signed-in staff. */
+export type ContestMeTask = {
+  key: string;
+  title_fr: string;
+  title_en: string;
+  instructions_fr: string;
+  instructions_en: string;
+  points: number;
+  cap: number;
+  done_today: number;
+  unlocked: boolean;
+};
+
+export type ContestMe = {
+  enabled: boolean;
+  day: number | null;
+  points: number;
+  entries: number;
+  draw_eligible: boolean;
+  day_complete: boolean;
+  my_tasks: ContestMeTask[];
+};
+
 export type ContestLeaderboardRow = {
   rank: number;
   user_id: number;
@@ -1278,6 +1301,10 @@ export type ContestFeedbackItem = {
   message: string;
   created_at: string;
 };
+
+export function getContestMe() {
+  return adminFetch<ContestMe>("/contest/me");
+}
 
 export function getContestStatus() {
   return adminFetch<ContestStatus>("/admin/contest/status");

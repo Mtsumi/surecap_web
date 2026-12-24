@@ -132,6 +132,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       const allowed =
         pathname.startsWith("/admin/maintenance") ||
         (pathname.startsWith("/admin/tenants") && canAccessTenantDirectory(user)) ||
+        (pathname.startsWith("/admin/contest") && contestNavVisible(user)) ||
         pathname.startsWith("/admin/notifications") ||
         pathname.startsWith("/admin/account") ||
         pathname.startsWith("/admin/login");
@@ -195,6 +196,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   }[] = maintenanceOnly
     ? [
         { href: "/admin/maintenance", label: t("navMaintenance") },
+        ...contestLink,
         ...(canAccessTenantDirectory(user)
           ? [{ href: "/admin/tenants", label: t("navTenants") }]
           : []),

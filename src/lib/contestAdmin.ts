@@ -1,6 +1,7 @@
 import type {
   AdminUser,
   ContestLeaderboardRow,
+  ContestMeTask,
   ContestScheduleTask,
   ContestStatus,
 } from "./adminApi";
@@ -137,6 +138,14 @@ export function groupContestTasksByDay(
       tasks: tasks.filter((task) => task.unlock_day == null),
     },
   ];
+}
+
+export function contestTaskDone(task: Pick<ContestMeTask, "done_today" | "cap">): boolean {
+  return task.done_today >= task.cap && task.cap > 0;
+}
+
+export function unlockedContestTasks(tasks: ContestMeTask[] | null | undefined): ContestMeTask[] {
+  return (tasks ?? []).filter((task) => task.unlocked);
 }
 
 export function formatContestCalendarDay(day: number, locale: Locale): string {

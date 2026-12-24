@@ -29,6 +29,7 @@ import {
   type JanitorReviewChecklist,
 } from "@/lib/janitorChecklist";
 import MemberDueDiligenceChecks from "../../components/MemberDueDiligenceChecks";
+import CreditCheckReadyHint from "../../components/CreditCheckReadyHint";
 import { formatAddressDateRange } from "@/lib/addressFormUtils";
 import { adminUi, applicationStatusClass } from "@/lib/adminUi";
 import { guarantorAddressOutsideQuebec } from "@/lib/quebecAddress";
@@ -359,6 +360,7 @@ export default function ApplicationDetailPage() {
   const [showRefuse, setShowRefuse] = useState(false);
   const [showOffer, setShowOffer] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [creditCheckError, setCreditCheckError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [savingSoquijMemberId, setSavingSoquijMemberId] = useState<number | null>(
     null
@@ -608,6 +610,7 @@ export default function ApplicationDetailPage() {
   const onRequestCreditCheck = async () => {
     setBusy(true);
     setError(null);
+    setCreditCheckError(null);
     try {
       const updated = await requestCreditCheck(id, checklist);
       setApp(updated);
@@ -616,7 +619,9 @@ export default function ApplicationDetailPage() {
       }
       setIdentityFlash(t("appDetailCreditRequested"));
     } catch (e) {
-      setError(formatAdminFetchError(e, locale, t("teamError")));
+      const message = formatAdminFetchError(e, locale, t("teamError"));
+      setCreditCheckError(message);
+      setError(message);
     } finally {
       setBusy(false);
     }
@@ -1015,20 +1020,29 @@ export default function ApplicationDetailPage() {
                   ) : null}
                 </div>
               </section>
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <button
-                  type="button"
-                  disabled={
-                    busy ||
-                    savingSoquijMemberId !== null ||
-                    !identityReady ||
-                    !checklistComplete
-                  }
-                  onClick={() => void onRequestCreditCheck()}
-                  className={`${adminUi.btnPrimary} disabled:opacity-50`}
-                >
-                  {t("reviewReadyForCredit")}
-                </button>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+                <div>
+                  <button
+                    type="button"
+                    disabled={
+                      busy ||
+                      savingSoquijMemberId !== null ||
+                      !identityReady ||
+                      !checklistComplete
+                    }
+                    onClick={() => void onRequestCreditCheck()}
+                    className={`${adminUi.btnPrimary} disabled:opacity-50`}
+                  >
+                    {t("reviewReadyForCredit")}
+                  </button>
+                  <CreditCheckReadyHint
+                    checklist={checklist}
+                    members={dueDiligenceMembers}
+                    identityReady={identityReady}
+                    checklistComplete={checklistComplete}
+                    requestError={creditCheckError}
+                  />
+                </div>
                 <button
                   type="button"
                   disabled={busy}
@@ -1272,7 +1286,9 @@ export default function ApplicationDetailPage() {
           subtitle={
             jobs.length > 0
               ? `${jobs.length} tâche${jobs.length === 1 ? "" : "s"}`
-              : t("appDetailScreeningEmpty")
+              : app.is_contest_test
+                ? t("appDetailScreeningPractice")
+                : t("appDetailScreeningEmpty")
           }
         >
           <ScreeningJobs
@@ -1280,6 +1296,7 @@ export default function ApplicationDetailPage() {
             members={members}
             applicationId={id}
             isSuperAdmin={isSuperAdmin}
+            isContestTest={Boolean(app.is_contest_test)}
             onCorpiqStarted={onCorpiqStarted}
             onSoquijStarted={onSoquijStarted}
             householdAffordability={app.household_affordability}
