@@ -18,6 +18,7 @@ import {
 import { useAdminLocaleContext } from "./AdminLocaleContext";
 import LocaleToggle from "@/components/LocaleToggle";
 import NotificationBell from "./NotificationBell";
+import SweepstakesPopup from "./components/SweepstakesPopup";
 
 const SIDEBAR_COLLAPSED_KEY = "admin-sidebar-collapsed";
 
@@ -235,6 +236,10 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
                 { href: "/admin/team", label: t("navTeam") },
                 { href: "/admin/renewals", label: "Lease renewals" },
                 { href: "/admin/insights", label: t("navRentalInsights") },
+                {
+                  href: "/admin/sweepstakes",
+                  label: locale === "fr" ? "Concours" : "Sweepstakes",
+                },
               ]
             : []),
           { href: "/admin/account", label: t("navAccount") },
@@ -387,6 +392,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         <main className="mx-auto w-full max-w-5xl min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 py-6 sm:px-5 sm:py-8 print:overflow-visible">
           {children}
         </main>
+        {!passwordChangeRequired ? <SweepstakesPopup user={user} locale={locale} /> : null}
       </div>
     </div>
   );
