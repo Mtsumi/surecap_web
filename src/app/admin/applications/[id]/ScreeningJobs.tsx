@@ -59,6 +59,7 @@ import { adminUi } from "@/lib/adminUi";
 import { formatAdminFetchError } from "@/lib/adminFetchError";
 import type { Locale } from "@/lib/i18n";
 import { useAdminLocaleContext } from "../../AdminLocaleContext";
+import { useAdminContestUi } from "../../AdminContestContext";
 import { useEffect, useState } from "react";
 
 function jobStatusClass(status: string): string {
@@ -1403,6 +1404,7 @@ export default function ScreeningJobs({
   onSoquijStarted?: (memberId: number) => void;
 }) {
   const { locale } = useAdminLocaleContext();
+  const { surfacesVisible } = useAdminContestUi();
   const c = copy(locale);
   const visibleJobs = jobs.filter((job) => !HIDDEN_SCREENING_JOB_TYPES.has(job.job_type));
   const memberById = new Map((members ?? []).map((member) => [member.id, member]));
@@ -1413,7 +1415,7 @@ export default function ScreeningJobs({
       (job.status === "pending" || job.status === "running")
   );
 
-  if (visibleJobs.length === 0 && isContestTest) {
+  if (visibleJobs.length === 0 && isContestTest && surfacesVisible) {
     return <p className={adminUi.empty}>{c.practiceNote}</p>;
   }
 

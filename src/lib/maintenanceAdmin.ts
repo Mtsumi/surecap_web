@@ -117,7 +117,9 @@ export function canAccessApplications(user: AdminUser | null | undefined): boole
 
 /** Admin contest page: every active staff account, while CONTEST_ENABLED. */
 export function contestNavVisible(user: AdminUser | null | undefined): boolean {
-  return Boolean(user?.active) && Boolean(user?.contest_enabled);
+  if (!user?.active) return false;
+  if (user.contest_visible === false) return false;
+  return Boolean(user.contest_enabled);
 }
 
 /** Post-login / index landing — never send staff/MM/worker to Applications. */

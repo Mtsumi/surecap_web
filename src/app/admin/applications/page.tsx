@@ -11,6 +11,7 @@ import {
   listBuildingsAdmin,
 } from "@/lib/adminApi";
 import { useAdminLocaleContext } from "../AdminLocaleContext";
+import { useAdminContestUi } from "../AdminContestContext";
 import { adminUi, applicationStatusClass } from "@/lib/adminUi";
 import {
   APPLICATION_STATUSES,
@@ -48,6 +49,7 @@ function formatCount(template: string, count: number): string {
 
 export default function ApplicationsPage() {
   const { t, locale } = useAdminLocaleContext();
+  const { surfacesVisible } = useAdminContestUi();
   const [items, setItems] = useState<ApplicationListItem[]>([]);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -220,7 +222,7 @@ export default function ApplicationsPage() {
                       #{app.id}{" "}
                       {[app.given_name, app.family_name].filter(Boolean).join(" ") || "—"}
                     </p>
-                    {app.is_contest_test ? (
+                    {app.is_contest_test && surfacesVisible ? (
                       <span className="mt-1 inline-block">
                         <PracticeDataBadge t={t} />
                       </span>

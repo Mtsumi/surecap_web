@@ -64,3 +64,17 @@ export class AdminNetworkError extends Error {
     this.name = "AdminNetworkError";
   }
 }
+
+/** Thrown when a contest endpoint returns 410 contest_ended. */
+export class ContestEndedError extends Error {
+  constructor() {
+    super("contest_ended");
+    this.name = "ContestEndedError";
+  }
+}
+
+export function isContestEndedError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  if (error.name === "ContestEndedError") return true;
+  return error.message === "contest_ended";
+}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   adminMe,
   getContestFeedback,
@@ -11,6 +12,8 @@ import {
   listAdminUsers,
   runContestDraw,
 } from "@/lib/adminApi";
+import { isContestEndedError } from "@/lib/adminFetchError";
+import { adminHomePath } from "@/lib/maintenanceAdmin";
 import type {
   AdminUser,
   ContestDraw,
@@ -311,6 +314,7 @@ function settledError(
 
 export default function ContestAdminPage() {
   const { t, locale } = useAdminLocaleContext();
+  const router = useRouter();
   const [me, setMe] = useState<AdminUser | null>(null);
   const [contestMe, setContestMe] = useState<ContestMe | null>(null);
   const [status, setStatus] = useState<ContestStatus | null>(null);
@@ -348,6 +352,10 @@ export default function ContestAdminPage() {
         setFeedback([]);
         return;
       }
+      if (user.contest_visible === false) {
+        router.replace(adminHomePath(user));
+        return;
+      }
 
       const isSuperAdmin = Boolean(user.is_super_admin);
       const [personalResult, statusResult, boardResult, notesResult, staffResult] =
@@ -358,6 +366,18 @@ export default function ContestAdminPage() {
           getContestFeedback(),
           isSuperAdmin ? listAdminUsers() : Promise.resolve([] as AdminUser[]),
         ]);
+
+      const ended = [personalResult, statusResult, boardResult, notesResult].some(
+        (result) => result.status === "rejected" && isContestEndedError(result.reason)
+      );
+      if (
+        ended ||
+        (personalResult.status === "fulfilled" && personalResult.value.contest_visible === false) ||
+        (statusResult.status === "fulfilled" && statusResult.value.contest_visible === false)
+      ) {
+        router.replace(adminHomePath(user));
+        return;
+      }
 
       if (personalResult.status === "fulfilled") {
         setContestMe(personalResult.value);
@@ -398,7 +418,7 @@ export default function ContestAdminPage() {
     } finally {
       setLoading(false);
     }
-  }, [locale, t]);
+  }, [locale, router, t]);
 
   useEffect(() => {
     void load();
