@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { AdminUser, adminMe } from "@/lib/adminApi";
+import { AdminUser, adminMe, getContestMe, getContestStatus } from "@/lib/adminApi";
 import { clearAdminToken, isAdminLoggedIn } from "@/lib/adminAuth";
 import { adminLoginHref } from "@/lib/adminLoginRedirect";
 import {
+  adminHomePath,
   canAccessApplications,
   canAccessMaintenance,
   canAccessTenantDirectory,
@@ -15,7 +16,12 @@ import {
   isMaintenanceOnlyUser,
   maintenanceRoleLabel,
 } from "@/lib/maintenanceAdmin";
+import {
+  contestDrawNotice,
+  resolveContestUiState,
+} from "@/lib/contestVisibility";
 import { useAdminLocaleContext } from "./AdminLocaleContext";
+import { AdminContestProvider } from "./AdminContestContext";
 import LocaleToggle from "@/components/LocaleToggle";
 import NotificationBell from "./NotificationBell";
 
@@ -47,6 +53,9 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   const { t, setLocale, locale } = useAdminLocaleContext();
   const [user, setUser] = useState<AdminUser | null>(cachedAdminUser);
   const [loading, setLoading] = useState(!cachedAdminUser);
+  const [contestReady, setContestReady] = useState(false);
+  const [contestSurfacesVisible, setContestSurfacesVisible] = useState(false);
+  const [contestDrawLine, setContestDrawLine] = useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
@@ -128,11 +137,46 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
 
   useEffect(() => {
     if (!user) return;
+    let cancelled = false;
+    resolveContestUiState(user, {
+      getStatus: getContestStatus,
+      getMe: getContestMe,
+    })
+      .then((state) => {
+        if (cancelled) return;
+        setContestSurfacesVisible(state.surfacesVisible);
+        setContestDrawLine(
+          user.is_super_admin && !state.surfacesVisible
+            ? contestDrawNotice(state.draw, {
+                winner: t("contestDrawResultLine"),
+                none: t("contestDrawResultNone"),
+              })
+            : null
+        );
+        setContestReady(true);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setContestSurfacesVisible(contestNavVisible(user));
+        setContestDrawLine(null);
+        setContestReady(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user, t]);
+
+  useEffect(() => {
+    if (!user || !contestReady) return;
+    if (pathname.startsWith("/admin/contest") && !contestSurfacesVisible) {
+      router.replace(adminHomePath(user));
+      return;
+    }
     if (isMaintenanceOnlyUser(user)) {
       const allowed =
         pathname.startsWith("/admin/maintenance") ||
         (pathname.startsWith("/admin/tenants") && canAccessTenantDirectory(user)) ||
-        (pathname.startsWith("/admin/contest") && contestNavVisible(user)) ||
+        (pathname.startsWith("/admin/contest") && contestSurfacesVisible) ||
         pathname.startsWith("/admin/notifications") ||
         pathname.startsWith("/admin/account") ||
         pathname.startsWith("/admin/login");
@@ -145,7 +189,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       const allowed =
         pathname.startsWith("/admin/applications") ||
         pathname.startsWith("/admin/maintenance") ||
-        (pathname.startsWith("/admin/contest") && contestNavVisible(user)) ||
+        (pathname.startsWith("/admin/contest") && contestSurfacesVisible) ||
         pathname.startsWith("/admin/notifications") ||
         pathname.startsWith("/admin/account") ||
         pathname.startsWith("/admin/login");
@@ -153,7 +197,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         router.replace("/admin/applications");
       }
     }
-  }, [user, pathname, router]);
+  }, [user, pathname, router, contestReady, contestSurfacesVisible]);
 
   useEffect(() => {
     setMobileOpen(false);
@@ -173,7 +217,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     });
   };
 
-  if (loading) {
+  if (loading || (user && !contestReady)) {
     return (
       <div className="admin-app flex min-h-screen items-center justify-center bg-[var(--ml-paper)] text-sm text-[var(--ml-steel)]">
         {t("loading")}
@@ -185,7 +229,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
 
   const maintenanceOnly = isMaintenanceOnlyUser(user);
   const appsPlusMaintenance = isApplicationsPlusMaintenanceNav(user);
-  const contestLink = contestNavVisible(user)
+  const contestLink = contestSurfacesVisible
     ? [{ href: "/admin/contest", label: t("navContest") }]
     : [];
 
@@ -329,6 +373,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   );
 
   return (
+    <AdminContestProvider surfacesVisible={contestSurfacesVisible}>
     <div className="admin-app flex h-dvh overflow-hidden bg-[var(--ml-paper)] text-[var(--ml-ink)] print:h-auto print:overflow-visible">
       <aside
         className={`hidden h-full shrink-0 flex-col overflow-y-auto bg-[var(--ml-ink)] p-4 transition-[width] duration-200 print:hidden md:flex ${
@@ -387,9 +432,15 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         </header>
 
         <main className="mx-auto w-full max-w-5xl min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 py-6 sm:px-5 sm:py-8 print:overflow-visible">
-          {children}
+          {contestDrawLine ? (
+            <p className="mb-4 text-sm text-[var(--ml-steel)]">{contestDrawLine}</p>
+          ) : null}
+          {pathname.startsWith("/admin/contest") && !contestSurfacesVisible
+            ? null
+            : children}
         </main>
       </div>
     </div>
+    </AdminContestProvider>
   );
 }

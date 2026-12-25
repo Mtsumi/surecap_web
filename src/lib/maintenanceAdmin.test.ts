@@ -96,6 +96,11 @@ describe("maintenanceAdmin access", () => {
     expect(
       contestNavVisible(baseUser({ contest_enabled: true, active: false, is_super_admin: true }))
     ).toBe(false);
+    expect(
+      contestNavVisible(
+        baseUser({ contest_enabled: true, contest_visible: false, maintenance_role: "worker" })
+      )
+    ).toBe(false);
   });
 
   it("adminHomePath routes by role", () => {

@@ -1,5 +1,9 @@
 import { clearAdminToken, getAdminToken } from "./adminAuth";
-import { AdminNetworkError, isAdminNetworkError } from "./adminFetchError";
+import {
+  AdminNetworkError,
+  ContestEndedError,
+  isAdminNetworkError,
+} from "./adminFetchError";
 import type { MemberDocument } from "./adminDocuments";
 import type { JanitorReviewChecklist } from "./janitorChecklist";
 
@@ -33,6 +37,7 @@ export type AdminUser = {
   created_at: string;
   updated_at: string;
   contest_enabled?: boolean;
+  contest_visible?: boolean;
 };
 
 export type AdminLoginResponse = {
@@ -296,11 +301,18 @@ async function adminFetch<T>(path: string, init?: RequestInit): Promise<T> {
     throw error;
   }
 
-  let body: ApiEnvelope<T> | null = null;
+  let body: (ApiEnvelope<T> & { detail?: string }) | null = null;
   try {
-    body = (await res.json()) as ApiEnvelope<T>;
+    body = (await res.json()) as ApiEnvelope<T> & { detail?: string };
   } catch {
     body = null;
+  }
+
+  if (res.status === 410) {
+    const detail = body?.detail || body?.message;
+    if (!detail || detail === "contest_ended") {
+      throw new ContestEndedError();
+    }
   }
 
   if (res.status === 401) {
@@ -1242,6 +1254,7 @@ export type ContestDraw = {
 
 export type ContestStatus = {
   enabled: boolean;
+  contest_visible?: boolean;
   live: boolean;
   day: number | null;
   starts_at: string | null;
@@ -1265,6 +1278,7 @@ export type ContestMeTask = {
 
 export type ContestMe = {
   enabled: boolean;
+  contest_visible?: boolean;
   day: number | null;
   points: number;
   entries: number;
