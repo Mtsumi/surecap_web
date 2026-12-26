@@ -665,6 +665,27 @@ export const adminMessages = {
     teamLockedSuperHint:
       "Le super admin reste en place. Vous pouvez ajouter des rôles supplémentaires (entretien, administrateur d'immeuble, etc.).",
     teamError: "Erreur",
+    teamRenewalVisits: "Visites de renouvellement",
+    teamRenewalVisitsOn: "Activé",
+    teamRenewalVisitsOff: "Désactivé",
+    teamRenewalVisitsHint:
+      "Permet à cette personne de voir les tâches de renouvellement, de réserver des visites, et d'enregistrer la livraison et les réponses des locataires dans l'application mobile.",
+    teamRenewalVisitsError: "Impossible d'enregistrer ce réglage.",
+    teamRenewalSettingsError: "Impossible de charger les réglages de renouvellement.",
+    teamMobileRenewalsTitle: "Renouvellements dans l'application mobile",
+    teamMobileRenewalsHelp:
+      "Ces réglages s'appliquent aux concierges dans l'application mobile, pas aux super admins.",
+    teamMobileShowRents: "Afficher les loyers",
+    teamMobileShowRentsHelp:
+      "Les concierges voient les loyers actuel, proposé et convenu.",
+    teamMobileLetterPdf: "Bouton PDF de la lettre",
+    teamMobileLetterPdfHelp:
+      "Les concierges peuvent télécharger le PDF de la lettre de renouvellement.",
+    teamMobileHomeCard: "Carte d'accueil",
+    teamMobileHomeCardHelp:
+      "Les concierges voient la carte des renouvellements sur l'accueil mobile.",
+    teamMobileSaved: "Enregistré",
+    teamMobileSaveError: "Impossible d'enregistrer ce réglage.",
     appDetailBack: "← Demandes",
     appDetailTitle: "Demande #{id}",
     appDetailWithGuarantor: "avec garant",
@@ -1475,6 +1496,27 @@ export const adminMessages = {
     teamLockedSuperHint:
       "Super admin access stays. You can add extra roles (maintenance manager, building administrator, and so on).",
     teamError: "Error",
+    teamRenewalVisits: "Renewal visits",
+    teamRenewalVisitsOn: "On",
+    teamRenewalVisitsOff: "Off",
+    teamRenewalVisitsHint:
+      "Lets this person see renewal tasks, book visits, record delivery and tenant answers in the mobile app.",
+    teamRenewalVisitsError: "Could not save this setting.",
+    teamRenewalSettingsError: "Could not load renewal settings.",
+    teamMobileRenewalsTitle: "Renewals in the mobile app",
+    teamMobileRenewalsHelp:
+      "These settings apply to janitors in the mobile app, not to super admins.",
+    teamMobileShowRents: "Show rents",
+    teamMobileShowRentsHelp:
+      "Janitors can see current, proposed, and agreed rents.",
+    teamMobileLetterPdf: "Letter PDF button",
+    teamMobileLetterPdfHelp:
+      "Janitors can download the renewal letter PDF.",
+    teamMobileHomeCard: "Home card",
+    teamMobileHomeCardHelp:
+      "Janitors see the renewals card on the mobile home screen.",
+    teamMobileSaved: "Saved",
+    teamMobileSaveError: "Could not save this setting.",
     appDetailBack: "← Applications",
     appDetailTitle: "Application #{id}",
     appDetailWithGuarantor: "with guarantor",

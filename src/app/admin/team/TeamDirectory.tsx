@@ -7,6 +7,8 @@ import type { AdminUser, BuildingAdmin } from "@/lib/adminApi";
 import type { AdminMessageKey } from "@/lib/adminI18n";
 import { adminUi } from "@/lib/adminUi";
 import type { Locale } from "@/lib/i18n";
+import { showsRenewalVisitsSwitch } from "@/lib/renewalPilotHelpers";
+import { RenewalVisitsSwitch } from "./RenewalVisitsSwitch";
 import {
   matchesTeamFilter,
   matchesTeamSearch,
@@ -33,6 +35,10 @@ export function TeamDirectory({
   onDeactivate,
   onReactivate,
   onDelete,
+  visitSettings,
+  visitSavingId,
+  visitErrors,
+  onVisitToggle,
 }: {
   users: AdminUser[];
   buildings: BuildingAdmin[];
@@ -42,6 +48,10 @@ export function TeamDirectory({
   onDeactivate: (user: AdminUser) => void;
   onReactivate: (user: AdminUser) => void;
   onDelete: (user: AdminUser) => void;
+  visitSettings: Record<number, boolean> | null;
+  visitSavingId: number | null;
+  visitErrors: Record<number, string>;
+  onVisitToggle: (user: AdminUser, next: boolean) => void;
 }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<TeamRoleFilter>("all");
@@ -135,6 +145,15 @@ export function TeamDirectory({
                         </span>
                       ))}
                     </div>
+                  ) : null}
+                  {visitSettings && showsRenewalVisitsSwitch(user) ? (
+                    <RenewalVisitsSwitch
+                      enabled={visitSettings[user.id] ?? false}
+                      saving={visitSavingId === user.id}
+                      error={visitErrors[user.id] ?? null}
+                      t={t}
+                      onChange={(next) => onVisitToggle(user, next)}
+                    />
                   ) : null}
                 </div>
                 {user.active ? (
