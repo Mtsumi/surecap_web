@@ -59,7 +59,6 @@ import { adminUi } from "@/lib/adminUi";
 import { formatAdminFetchError } from "@/lib/adminFetchError";
 import type { Locale } from "@/lib/i18n";
 import { useAdminLocaleContext } from "../../AdminLocaleContext";
-import { useAdminContestUi } from "../../AdminContestContext";
 import { useEffect, useState } from "react";
 
 function jobStatusClass(status: string): string {
@@ -81,8 +80,6 @@ function copy(locale: Locale) {
   if (locale === "en") {
     return {
       noJobs: "No jobs for this application.",
-      practiceNote:
-        "Practice file: screening checks (TAL, SOQUIJ, payslip) are not run on practice applications.",
       applicant: "Applicant",
       viewTalDossier: "View dossier",
       tenantMatches: "Tenant matches",
@@ -138,8 +135,6 @@ function copy(locale: Locale) {
   }
   return {
     noJobs: "Aucune tâche pour cette demande.",
-    practiceNote:
-      "Dossier d'exercice : les vérifications (TAL, SOQUIJ, talon de paie) ne sont pas lancées pour les dossiers d'exercice.",
     applicant: "Demandeur",
     viewTalDossier: "Voir le dossier",
     tenantMatches: "Correspondances locataire",
@@ -1386,7 +1381,6 @@ export default function ScreeningJobs({
   onReviewDocuments,
   applicationId,
   isSuperAdmin = false,
-  isContestTest = false,
   onCorpiqStarted,
   onSoquijStarted,
 }: {
@@ -1399,12 +1393,10 @@ export default function ScreeningJobs({
   onReviewDocuments?: (memberId: number, kind: "id" | "income") => void;
   applicationId?: number;
   isSuperAdmin?: boolean;
-  isContestTest?: boolean;
   onCorpiqStarted?: (memberId: number) => void;
   onSoquijStarted?: (memberId: number) => void;
 }) {
   const { locale } = useAdminLocaleContext();
-  const { surfacesVisible } = useAdminContestUi();
   const c = copy(locale);
   const visibleJobs = jobs.filter((job) => !HIDDEN_SCREENING_JOB_TYPES.has(job.job_type));
   const memberById = new Map((members ?? []).map((member) => [member.id, member]));
@@ -1414,10 +1406,6 @@ export default function ScreeningJobs({
       job.job_type === "corpiq_screening" &&
       (job.status === "pending" || job.status === "running")
   );
-
-  if (visibleJobs.length === 0 && isContestTest && surfacesVisible) {
-    return <p className={adminUi.empty}>{c.practiceNote}</p>;
-  }
 
   if (visibleJobs.length === 0 && !householdAffordability && !(isSuperAdmin && (members?.length ?? 0) > 0)) {
     return <p className={adminUi.empty}>{c.noJobs}</p>;

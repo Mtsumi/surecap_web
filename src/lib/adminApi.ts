@@ -1,9 +1,5 @@
 import { clearAdminToken, getAdminToken } from "./adminAuth";
-import {
-  AdminNetworkError,
-  ContestEndedError,
-  isAdminNetworkError,
-} from "./adminFetchError";
+import { AdminNetworkError, isAdminNetworkError } from "./adminFetchError";
 import type { MemberDocument } from "./adminDocuments";
 import type { JanitorReviewChecklist } from "./janitorChecklist";
 
@@ -36,8 +32,6 @@ export type AdminUser = {
   login_emails?: string[] | null;
   created_at: string;
   updated_at: string;
-  contest_enabled?: boolean;
-  contest_visible?: boolean;
 };
 
 export type AdminLoginResponse = {
@@ -308,13 +302,6 @@ async function adminFetch<T>(path: string, init?: RequestInit): Promise<T> {
     body = null;
   }
 
-  if (res.status === 410) {
-    const detail = body?.detail || body?.message;
-    if (!detail || detail === "contest_ended") {
-      throw new ContestEndedError();
-    }
-  }
-
   if (res.status === 401) {
     const message = body?.message || "Unauthorized";
     // Expired/invalid JWT on protected routes; credential errors use specific messages.
@@ -405,14 +392,12 @@ export function listApplications(params?: {
   building_id?: number;
   limit?: number;
   offset?: number;
-  hide_contest_test?: boolean;
 }) {
   const q = new URLSearchParams();
   if (params?.status) q.set("status", params.status);
   if (params?.building_id) q.set("building_id", String(params.building_id));
   if (params?.limit) q.set("limit", String(params.limit));
   if (params?.offset) q.set("offset", String(params.offset));
-  if (params?.hide_contest_test) q.set("hide_contest_test", "true");
   const qs = q.toString();
   return adminFetch<ApplicationList>(`/admin/applications${qs ? `?${qs}` : ""}`);
 }
@@ -802,14 +787,12 @@ export function listMaintenanceTickets(params?: {
   status?: string;
   limit?: number;
   offset?: number;
-  hide_contest_test?: boolean;
 }) {
   const q = new URLSearchParams();
   if (params?.building_id != null) q.set("building_id", String(params.building_id));
   if (params?.status) q.set("status", params.status);
   if (params?.limit != null) q.set("limit", String(params.limit));
   if (params?.offset != null) q.set("offset", String(params.offset));
-  if (params?.hide_contest_test) q.set("hide_contest_test", "true");
   const qs = q.toString();
   return adminFetch<MaintenanceTicket[]>(
     `/maintenance/tickets${qs ? `?${qs}` : ""}`
@@ -1003,7 +986,6 @@ export function listMaintenanceBills(params?: {
   date_to?: string;
   limit?: number;
   offset?: number;
-  hide_contest_test?: boolean;
 }) {
   const query = new URLSearchParams();
   if (params?.worker_id != null) query.set("worker_id", String(params.worker_id));
@@ -1013,7 +995,6 @@ export function listMaintenanceBills(params?: {
   if (params?.date_to) query.set("date_to", params.date_to);
   if (params?.limit != null) query.set("limit", String(params.limit));
   if (params?.offset != null) query.set("offset", String(params.offset));
-  if (params?.hide_contest_test) query.set("hide_contest_test", "true");
   const suffix = query.toString();
   return adminFetch<MaintenanceBillReceiptPage>(
     `/admin/maintenance/bills${suffix ? `?${suffix}` : ""}`
@@ -1228,114 +1209,4 @@ export function putMaintenanceNotifySettings(emails: string[]) {
     method: "PUT",
     body: JSON.stringify({ emails }),
   });
-}
-
-export type ContestScheduleTask = {
-  key: string;
-  unlock_day: number | null;
-  contest_roles: string[];
-  points: number;
-  cap: number;
-  title_fr: string;
-  title_en: string;
-  instructions_fr: string;
-  instructions_en: string;
-};
-
-export type ContestDraw = {
-  seed: string;
-  winner_user_id: number | null;
-  winner_email: string | null;
-  winner_display_name: string | null;
-  drawn_at: string;
-  already_drawn: boolean;
-  entries_snapshot: unknown;
-};
-
-export type ContestStatus = {
-  enabled: boolean;
-  contest_visible?: boolean;
-  live: boolean;
-  day: number | null;
-  starts_at: string | null;
-  ends_at: string | null;
-  tasks: ContestScheduleTask[];
-  draw: ContestDraw | null;
-};
-
-/** GET /contest/me — personal points and today's tasks for any signed-in staff. */
-export type ContestMeTask = {
-  key: string;
-  title_fr: string;
-  title_en: string;
-  instructions_fr: string;
-  instructions_en: string;
-  points: number;
-  cap: number;
-  done_today: number;
-  unlocked: boolean;
-};
-
-export type ContestMe = {
-  enabled: boolean;
-  contest_visible?: boolean;
-  day: number | null;
-  points: number;
-  entries: number;
-  draw_eligible: boolean;
-  day_complete: boolean;
-  my_tasks: ContestMeTask[];
-};
-
-export type ContestLeaderboardRow = {
-  rank: number;
-  user_id: number;
-  display_name: string | null;
-  email: string;
-  roles: string[];
-  points: number;
-  entries: number;
-  last_activity: string | null;
-};
-
-export type ContestEvent = {
-  id: number;
-  action: string;
-  points: number;
-  ref_id: string;
-  created_at: string;
-  message: string | null;
-};
-
-export type ContestFeedbackItem = {
-  id: number;
-  user_id: number;
-  display_name: string | null;
-  email: string;
-  message: string;
-  created_at: string;
-};
-
-export function getContestMe() {
-  return adminFetch<ContestMe>("/contest/me");
-}
-
-export function getContestStatus() {
-  return adminFetch<ContestStatus>("/admin/contest/status");
-}
-
-export function getContestLeaderboard() {
-  return adminFetch<ContestLeaderboardRow[]>("/admin/contest/leaderboard");
-}
-
-export function getContestUserEvents(userId: number) {
-  return adminFetch<ContestEvent[]>(`/admin/contest/users/${userId}/events`);
-}
-
-export function getContestFeedback() {
-  return adminFetch<ContestFeedbackItem[]>("/admin/contest/feedback");
-}
-
-export function runContestDraw() {
-  return adminFetch<ContestDraw>("/admin/contest/draw", { method: "POST" });
 }

@@ -115,13 +115,6 @@ export function canAccessApplications(user: AdminUser | null | undefined): boole
   return roles.some((r) => APPLICATION_ROLES.has(r));
 }
 
-/** Admin contest page: every active staff account, while CONTEST_ENABLED. */
-export function contestNavVisible(user: AdminUser | null | undefined): boolean {
-  if (!user?.active) return false;
-  if (user.contest_visible === false) return false;
-  return Boolean(user.contest_enabled);
-}
-
 /** Post-login / index landing — never send staff/MM/worker to Applications. */
 export function adminHomePath(user: AdminUser | null | undefined): string {
   if (!user?.active) return "/admin/login";
