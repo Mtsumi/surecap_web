@@ -17,6 +17,7 @@ import {
   type RenewalDaysLeft,
   type RenewalSort,
 } from "@/lib/renewalList";
+import { RenewalActivitySection } from "./RenewalActivitySection";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -514,6 +515,7 @@ export default function RenewalsPage() {
               <p className="mt-2 text-sm text-slate-600">No people on this renewal</p>
             )}
             {selectedNotes && <p className="mt-4">{selectedNotes}</p>}
+            <RenewalActivitySection renewalId={selected.id} />
             <button
               onClick={() => void generateLetter()}
               className="mt-7 w-full rounded bg-slate-900 px-4 py-2 font-semibold text-white sm:w-auto"
