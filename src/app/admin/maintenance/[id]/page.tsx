@@ -34,7 +34,6 @@ import {
 } from "@/lib/maintenanceAdmin";
 import MaintenanceAttachmentThumb from "../MaintenanceAttachmentThumb";
 import MaintenancePhotoInputs from "../MaintenancePhotoInputs";
-import { PracticeDataBadge } from "../../components/PracticeDataBadge";
 
 function ticketLocation(ticket: MaintenanceTicket): string {
   if (ticket.location_kind === "unit") {
@@ -264,7 +263,6 @@ export default function MaintenanceDetailPage() {
           {t("maintenanceDetailTitle").replace("{id}", String(ticket.id))}
         </h1>
         <div className="flex flex-wrap items-center gap-2">
-          {ticket.is_contest_test ? <PracticeDataBadge t={t} /> : null}
           {tenantNotHomeEntryAllowed(ticket.tenant_reply) ? (
             <span className="rounded-full border border-[#e7e0d6] bg-[#f6f3ee] px-2 py-0.5 text-xs font-semibold text-[#8b4513]">
               {t("maintenanceTenantNotHomeEntry")}

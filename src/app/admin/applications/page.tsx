@@ -11,7 +11,6 @@ import {
   listBuildingsAdmin,
 } from "@/lib/adminApi";
 import { useAdminLocaleContext } from "../AdminLocaleContext";
-import { useAdminContestUi } from "../AdminContestContext";
 import { adminUi, applicationStatusClass } from "@/lib/adminUi";
 import {
   APPLICATION_STATUSES,
@@ -25,10 +24,6 @@ import {
   buildingsForApplicationsUser,
   canAccessApplications,
 } from "@/lib/maintenanceAdmin";
-import {
-  HidePracticeFilter,
-  PracticeDataBadge,
-} from "../components/PracticeDataBadge";
 
 /** Empty string = omit status (API hides drafts). */
 type StatusFilter = "" | ApplicationStatus;
@@ -49,7 +44,6 @@ function formatCount(template: string, count: number): string {
 
 export default function ApplicationsPage() {
   const { t, locale } = useAdminLocaleContext();
-  const { surfacesVisible } = useAdminContestUi();
   const [items, setItems] = useState<ApplicationListItem[]>([]);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -58,7 +52,6 @@ export default function ApplicationsPage() {
   const [buildingId, setBuildingId] = useState<number | null>(null);
   const [buildings, setBuildings] = useState<BuildingAdmin[]>([]);
   const [me, setMe] = useState<AdminUser | null>(null);
-  const [hidePractice, setHidePractice] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -112,7 +105,6 @@ export default function ApplicationsPage() {
       limit: 50,
       ...(statusFilter ? { status: statusFilter } : {}),
       ...(buildingId ? { building_id: buildingId } : {}),
-      ...(hidePractice ? { hide_contest_test: true } : {}),
     })
       .then((data) => {
         if (cancelled) return;
@@ -132,7 +124,7 @@ export default function ApplicationsPage() {
     return () => {
       cancelled = true;
     };
-  }, [me, statusFilter, buildingId, hidePractice, locale, t]);
+  }, [me, statusFilter, buildingId, locale, t]);
 
   const subtitleTemplate = statusFilter
     ? t("applicationsSubtitleFiltered")
@@ -167,12 +159,6 @@ export default function ApplicationsPage() {
           </button>
         ))}
       </div>
-
-      <HidePracticeFilter
-        checked={hidePractice}
-        onChange={setHidePractice}
-        t={t}
-      />
 
       {buildings.length > 0 && (
         <label className="mt-4 block max-w-sm">
@@ -222,11 +208,6 @@ export default function ApplicationsPage() {
                       #{app.id}{" "}
                       {[app.given_name, app.family_name].filter(Boolean).join(" ") || "—"}
                     </p>
-                    {app.is_contest_test && surfacesVisible ? (
-                      <span className="mt-1 inline-block">
-                        <PracticeDataBadge t={t} />
-                      </span>
-                    ) : null}
                     <p className="text-sm text-[var(--ml-steel)]">
                       {app.building_name} · {app.unit_number}
                     </p>

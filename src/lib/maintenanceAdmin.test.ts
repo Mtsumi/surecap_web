@@ -7,7 +7,6 @@ import {
   buildingsForMaintenanceUser,
   canAccessApplications,
   canAccessMaintenance,
-  contestNavVisible,
   isApplicationsPlusMaintenanceNav,
   isMaintenanceOnlyUser,
   userRoles,
@@ -79,28 +78,6 @@ describe("maintenanceAdmin access", () => {
       false
     );
     expect(isApplicationsPlusMaintenanceNav(baseUser({ is_super_admin: true }))).toBe(false);
-  });
-
-  it("shows contest nav for every active staff account when the contest is on", () => {
-    expect(
-      contestNavVisible(baseUser({ contest_enabled: true, maintenance_role: "worker" }))
-    ).toBe(true);
-    expect(
-      contestNavVisible(
-        baseUser({ contest_enabled: true, maintenance_role: "property_administrator" })
-      )
-    ).toBe(true);
-    expect(contestNavVisible(baseUser({ contest_enabled: false, is_super_admin: true }))).toBe(
-      false
-    );
-    expect(
-      contestNavVisible(baseUser({ contest_enabled: true, active: false, is_super_admin: true }))
-    ).toBe(false);
-    expect(
-      contestNavVisible(
-        baseUser({ contest_enabled: true, contest_visible: false, maintenance_role: "worker" })
-      )
-    ).toBe(false);
   });
 
   it("adminHomePath routes by role", () => {

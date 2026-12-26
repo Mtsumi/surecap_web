@@ -5,7 +5,6 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import AdminField from "../../components/AdminField";
 import AdminCollapsible from "../../components/AdminCollapsible";
-import { PracticeDataBadge } from "../../components/PracticeDataBadge";
 import {
   ApplicationDetail,
   ApplicationJob,
@@ -42,7 +41,6 @@ import {
   SELFIE_REVIEW_DOCUMENT_TYPES,
 } from "@/lib/adminDocuments";
 import { useAdminLocaleContext } from "../../AdminLocaleContext";
-import { useAdminContestUi } from "../../AdminContestContext";
 import type { AdminMessageKey } from "@/lib/adminI18n";
 import { formatAdminFetchError } from "@/lib/adminFetchError";
 import { formatAdminDateTime } from "@/lib/adminDateTime";
@@ -352,7 +350,6 @@ export default function ApplicationDetailPage() {
   const params = useParams();
   const id = Number(params.id);
   const { locale, t } = useAdminLocaleContext();
-  const { surfacesVisible } = useAdminContestUi();
   const [app, setApp] = useState<ApplicationDetail | null>(null);
   const [jobs, setJobs] = useState<ApplicationJob[]>([]);
   const [reason, setReason] = useState("");
@@ -789,7 +786,6 @@ export default function ApplicationDetailPage() {
               <p className={adminUi.pageSubtitle}>{metaParts.join(" · ")}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {app.is_contest_test && surfacesVisible ? <PracticeDataBadge t={t} /> : null}
               <span className={applicationStatusClass(app.status)}>
                 {applicationStatusLabel(app.status, locale)}
               </span>
@@ -1288,9 +1284,7 @@ export default function ApplicationDetailPage() {
           subtitle={
             jobs.length > 0
               ? `${jobs.length} tâche${jobs.length === 1 ? "" : "s"}`
-              : app.is_contest_test && surfacesVisible
-                ? t("appDetailScreeningPractice")
-                : t("appDetailScreeningEmpty")
+              : t("appDetailScreeningEmpty")
           }
         >
           <ScreeningJobs
@@ -1298,7 +1292,6 @@ export default function ApplicationDetailPage() {
             members={members}
             applicationId={id}
             isSuperAdmin={isSuperAdmin}
-            isContestTest={Boolean(app.is_contest_test) && surfacesVisible}
             onCorpiqStarted={onCorpiqStarted}
             onSoquijStarted={onSoquijStarted}
             householdAffordability={app.household_affordability}
