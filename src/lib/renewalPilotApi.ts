@@ -273,6 +273,80 @@ export type DashboardCounts = {
   tasks_by_type: Record<DashboardTaskCategory, number>;
 };
 
+export type DashboardApplicationStage =
+  | "unfinished"
+  | "pending_review"
+  | "awaiting_credit_check";
+
+export type DashboardApplicationItem = {
+  id: number;
+  status: string;
+  applicant_name: string | null;
+  building_id: number;
+  building_name: string | null;
+  unit_id: number;
+  unit_number: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+};
+
+export type DashboardApplicationsSection = {
+  key: "applications";
+  visible: boolean;
+  counts: Record<DashboardApplicationStage, number> & { total: number };
+  stages: Record<DashboardApplicationStage, DashboardApplicationItem[]>;
+};
+
+export type DashboardMaintenanceItem = {
+  id: number;
+  building_id: number;
+  building_name: string | null;
+  unit_id: number | null;
+  unit_number: string | null;
+  location_label: string | null;
+  title: string | null;
+  category: string | null;
+  status: string;
+  urgent: boolean;
+  assigned_worker_id: number | null;
+  opened_by_id: number | null;
+  created_at: string | null;
+};
+
+export type DashboardMaintenanceSection = {
+  key: "maintenance";
+  visible: boolean;
+  /** "all_open" for super admins, "waiting_on_me" for everyone else. */
+  mode: "all_open" | "waiting_on_me";
+  counts: { shown: number; open_visible: number; urgent: number };
+  items: DashboardMaintenanceItem[];
+};
+
+export type DashboardRentMismatchItem = {
+  renewal_id: number;
+  building_id: number;
+  building_name: string | null;
+  unit_id: number;
+  unit_number: string | null;
+  unit_rent: number | null;
+  renewal_current_rent: number | null;
+  difference: number | null;
+  status: string;
+  lease_end: string | null;
+};
+
+export type DashboardRentMismatchSection = {
+  key: "rent_mismatch";
+  visible: boolean;
+  count: number;
+  items: DashboardRentMismatchItem[];
+};
+
+export type DashboardSection =
+  | DashboardApplicationsSection
+  | DashboardMaintenanceSection
+  | DashboardRentMismatchSection;
+
 export type StaffDashboardResponse = {
   window_days: number;
   is_super_admin: boolean;
@@ -283,6 +357,8 @@ export type StaffDashboardResponse = {
   missing_notice_date: DashboardMissingNoticeItem[];
   tasks: DashboardTaskItem[];
   tasks_by_type: Record<DashboardTaskCategory, DashboardTaskItem[]>;
+  /** Missing on API builds deployed before the extra sections. */
+  sections?: DashboardSection[];
 };
 
 export function getStaffDashboard(params?: {

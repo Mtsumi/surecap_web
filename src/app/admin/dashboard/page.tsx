@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useAdminLocaleContext } from "@/app/admin/AdminLocaleContext";
+import DashboardExtraSections from "./DashboardExtraSections";
 import { formatAdminDateTime } from "@/lib/adminDateTime";
 import { adminUi } from "@/lib/adminUi";
 import { formatRenewalMoney } from "@/lib/renewalDisplay";
@@ -535,6 +536,8 @@ export default function AdminDashboardPage() {
               })}
             </div>
           </section>
+
+          <DashboardExtraSections sections={data.sections} />
         </>
       ) : null}
     </div>
