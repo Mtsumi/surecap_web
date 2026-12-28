@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { adminUi } from "@/lib/adminUi";
 import { formatRenewalMoney } from "@/lib/renewalDisplay";
 import {
@@ -17,18 +17,32 @@ import {
 } from "@/lib/renewalPilotHelpers";
 import { RenewalFileThumb } from "./RenewalFileThumb";
 
-export function RenewalActivitySection({ renewalId }: { renewalId: number }) {
+export function RenewalActivitySection({
+  renewalId,
+  refreshKey = 0,
+}: {
+  renewalId: number;
+  refreshKey?: number;
+}) {
   const [activity, setActivity] = useState<RenewalActivity | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
 
+  const loadedIdRef = useRef<number | null>(null);
+
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
+    // Only clear what is shown when switching units; a refresh after a save
+    // keeps the current list on screen until the new one arrives.
+    const switching = loadedIdRef.current !== renewalId;
+    loadedIdRef.current = renewalId;
     setError(null);
     setFileError(null);
-    setActivity(null);
+    if (switching) {
+      setLoading(true);
+      setActivity(null);
+    }
     getRenewalActivity(renewalId)
       .then((data) => {
         if (!cancelled) setActivity(data);
@@ -44,7 +58,7 @@ export function RenewalActivitySection({ renewalId }: { renewalId: number }) {
     return () => {
       cancelled = true;
     };
-  }, [renewalId]);
+  }, [renewalId, refreshKey]);
 
   const visits = activity?.visits ?? [];
   const latestVisit = visits[0] ?? null;
