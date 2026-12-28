@@ -1,0 +1,131 @@
+import { describe, expect, it } from "vitest";
+import {
+  confirmationCanCancel,
+  confirmationCanRemind,
+  confirmationCanSend,
+  confirmationMissingEmails,
+  confirmationSendBlocked,
+  confirmationSignedProgress,
+  confirmationSignerChipLabel,
+  confirmationTenants,
+  type RenewalConfirmationPrep,
+} from "./renewalConfirmationHelpers";
+import { confirmationErrorMessage } from "./renewalConfirmationApi";
+
+const prep = (
+  over: Partial<RenewalConfirmationPrep> = {}
+): RenewalConfirmationPrep => ({
+  renewal_id: 218,
+  confirmation_status: "pending",
+  template_path: null,
+  signers: [
+    {
+      id: 11,
+      name: "Alex Martin",
+      role: "tenant",
+      email: "alex.martin@example.com",
+      phone: null,
+    },
+    {
+      id: 12,
+      name: "Sam Martin",
+      role: "tenant",
+      email: null,
+      phone: null,
+    },
+    {
+      id: 13,
+      name: "Casey Roy",
+      role: "guarantor",
+      email: "casey.roy@example.com",
+      phone: null,
+    },
+  ],
+  signer_count: 3,
+  files: [],
+  docuseal: {
+    available: true,
+    submission_id: null,
+    status: null,
+    signed_count: 0,
+    signer_count: 2,
+    signers: [],
+    missing_emails: ["Sam Martin"],
+    template_available: true,
+    sent_at: null,
+    completed_at: null,
+  },
+  ...over,
+});
+
+describe("renewal confirmation helpers", () => {
+  it("lists tenants only and skips the guarantor", () => {
+    expect(confirmationTenants(prep()).map((row) => row.name)).toEqual([
+      "Alex Martin",
+      "Sam Martin",
+    ]);
+  });
+
+  it("uses DocuSeal signer rows after a send", () => {
+    const sent = prep({
+      confirmation_status: "sent",
+      docuseal: {
+        available: true,
+        submission_id: 44,
+        status: "sent",
+        signed_count: 1,
+        signer_count: 2,
+        signers: [
+          {
+            person_id: 11,
+            name: "Alex Martin",
+            email: "alex.martin@example.com",
+            status: "signed",
+            signed_at: "2026-12-21T18:00:00+00:00",
+            last_reminded_at: null,
+          },
+          {
+            person_id: 12,
+            name: "Sam Martin",
+            email: "sam.martin@example.com",
+            status: "opened",
+            signed_at: null,
+            last_reminded_at: null,
+          },
+        ],
+        missing_emails: [],
+        template_available: true,
+        sent_at: "2026-12-21T17:00:00+00:00",
+        completed_at: null,
+      },
+    });
+    expect(confirmationSignedProgress(sent)).toEqual({ signed: 1, total: 2 });
+    expect(confirmationCanSend(sent)).toBe(false);
+    expect(confirmationCanRemind(sent)).toBe(true);
+    expect(confirmationCanCancel(sent)).toBe(true);
+  });
+
+  it("blocks send when a tenant has no email", () => {
+    expect(confirmationMissingEmails(prep())).toEqual(["Sam Martin"]);
+    expect(confirmationSendBlocked(prep())).toBe(true);
+    expect(confirmationCanSend(prep())).toBe(true);
+  });
+
+  it("maps signer chips to the drawer labels", () => {
+    expect(confirmationSignerChipLabel("sent", null)).toBe("Not signed");
+    expect(confirmationSignerChipLabel("opened", null)).toBe("Opened");
+    expect(confirmationSignerChipLabel("declined", null)).toBe("Declined");
+    expect(
+      confirmationSignerChipLabel("signed", "2026-12-21T18:00:00+00:00")
+    ).toMatch(/^Signed · /);
+  });
+
+  it("reads envelope error messages from confirmation routes", () => {
+    expect(
+      confirmationErrorMessage(
+        { status: "error", message: "Super admin required", data: null },
+        "Request failed"
+      )
+    ).toBe("Super admin required");
+  });
+});

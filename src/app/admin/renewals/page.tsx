@@ -18,6 +18,7 @@ import {
   type RenewalSort,
 } from "@/lib/renewalList";
 import { RenewalActivitySection } from "./RenewalActivitySection";
+import { RenewalConfirmationSection } from "./RenewalConfirmationSection";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -527,6 +528,13 @@ export default function RenewalsPage() {
               <p className="mt-2 text-sm text-slate-600">No people on this renewal</p>
             )}
             {selectedNotes && <p className="mt-4">{selectedNotes}</p>}
+            {selected.status === "RC" ? (
+              <RenewalConfirmationSection
+                renewalId={selected.id}
+                refreshKey={activityVersion}
+                onChanged={() => setActivityVersion((v) => v + 1)}
+              />
+            ) : null}
             <RenewalActivitySection renewalId={selected.id} refreshKey={activityVersion} />
             <button
               onClick={() => void generateLetter()}
