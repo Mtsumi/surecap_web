@@ -81,10 +81,11 @@ describe("maintenanceAdmin access", () => {
   });
 
   it("adminHomePath routes by role", () => {
-    expect(adminHomePath(baseUser({}))).toBe("/admin/applications");
+    expect(adminHomePath(baseUser({}))).toBe("/admin/dashboard");
+    expect(adminHomePath(baseUser({ is_super_admin: true }))).toBe("/admin/dashboard");
     expect(
       adminHomePath(baseUser({ maintenance_role: "property_administrator" }))
-    ).toBe("/admin/applications");
+    ).toBe("/admin/dashboard");
     expect(adminHomePath(baseUser({ maintenance_role: "worker" }))).toBe(
       "/admin/maintenance"
     );

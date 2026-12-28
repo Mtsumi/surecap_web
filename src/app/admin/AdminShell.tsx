@@ -141,13 +141,14 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     }
     if (isApplicationsPlusMaintenanceNav(user)) {
       const allowed =
+        pathname.startsWith("/admin/dashboard") ||
         pathname.startsWith("/admin/applications") ||
         pathname.startsWith("/admin/maintenance") ||
         pathname.startsWith("/admin/notifications") ||
         pathname.startsWith("/admin/account") ||
         pathname.startsWith("/admin/login");
       if (!allowed) {
-        router.replace("/admin/applications");
+        router.replace("/admin/dashboard");
       }
     }
   }, [user, pathname, router]);
@@ -197,6 +198,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       ]
     : appsPlusMaintenance
       ? [
+          { href: "/admin/dashboard", label: t("navDashboard") },
           ...(canAccessApplications(user)
             ? [{ href: "/admin/applications", label: t("navApplications") }]
             : []),
@@ -209,6 +211,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
           { href: "/admin/account", label: t("navAccount") },
         ]
       : [
+          { href: "/admin/dashboard", label: t("navDashboard") },
           ...(canAccessApplications(user)
             ? [{ href: "/admin/applications", label: t("navApplications") }]
             : []),
