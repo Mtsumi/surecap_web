@@ -236,20 +236,29 @@ export function RenewalActivitySection({ renewalId }: { renewalId: number }) {
             <h4 className={adminUi.fieldLabel}>History</h4>
             {events.length ? (
               <ul className="mt-2 space-y-2 text-sm">
-                {events.map((event) => (
-                  <li key={event.id}>
-                    <p className="font-semibold">
-                      {(event.from_status || "—") + " to " + (event.to_status || "—")}
-                    </p>
-                    <p className="text-xs text-slate-600">
-                      {formatActivityDateTime(event.created_at, "en") ?? "—"}
-                      {event.actor_name ? ` · ${event.actor_name}` : ""}
-                    </p>
-                    {event.note ? (
-                      <p className="text-slate-600">{event.note}</p>
-                    ) : null}
-                  </li>
-                ))}
+                {events.map((event) => {
+                  const isAction =
+                    Boolean(event.from_status) &&
+                    event.from_status === event.to_status;
+                  return (
+                    <li key={event.id}>
+                      <p className="font-semibold">
+                        {isAction
+                          ? event.note || "Update"
+                          : (event.from_status || "—") +
+                            " to " +
+                            (event.to_status || "—")}
+                      </p>
+                      <p className="text-xs text-slate-600">
+                        {formatActivityDateTime(event.created_at, "en") ?? "—"}
+                        {event.actor_name ? ` · ${event.actor_name}` : ""}
+                      </p>
+                      {event.note && !isAction ? (
+                        <p className="text-slate-600">{event.note}</p>
+                      ) : null}
+                    </li>
+                  );
+                })}
               </ul>
             ) : (
               <p className="mt-2 text-sm text-slate-600">No history yet</p>
