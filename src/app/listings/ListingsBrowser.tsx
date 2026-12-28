@@ -9,6 +9,7 @@ import { buildingLabel } from "@/lib/buildingLabel";
 import { t } from "@/lib/i18n";
 import { useSyncedLocale } from "@/lib/useSyncedLocale";
 import LocaleToggle from "@/components/LocaleToggle";
+import ParkingCards from "@/components/ParkingCards";
 import {
   listingAreaBySlug,
   listingAreaForBuildingName,
@@ -270,6 +271,9 @@ export default function ListingsBrowser({ areaSlug }: Props) {
       {showAreaIndex ? (
         <div className={mapVisible ? "hidden" : ""}>
           <ListingAreaGrid locale={locale} listings={listings} showCounts={!loading && !error} />
+          <div className="mt-6">
+            <ParkingCards locale={locale} />
+          </div>
         </div>
       ) : null}
 
@@ -491,6 +495,9 @@ export default function ListingsBrowser({ areaSlug }: Props) {
           );
         })}
       </ul>
+      <div className="mt-5">
+        <ParkingCards locale={locale} buildingNames={area?.buildings} />
+      </div>
       </div>
       ) : null}
 

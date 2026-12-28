@@ -1210,3 +1210,140 @@ export function putMaintenanceNotifySettings(emails: string[]) {
     body: JSON.stringify({ emails }),
   });
 }
+
+export type ParkingRentalAdmin = {
+  id: number;
+  status: "awaiting_signature" | "awaiting_payment" | "active" | "refund_due" | "ended" | "cancelled" | "refunded";
+  spot_number: number | null;
+  renter_name: string;
+  renter_email: string;
+  renter_phone: string;
+  renter2_name: string | null;
+  renter2_email: string | null;
+  renter2_phone: string | null;
+  vehicle_make: string | null;
+  vehicle_model: string | null;
+  vehicle_year: number | null;
+  vehicle_color: string | null;
+  licence_plate: string | null;
+  monthly_rent: number;
+  start_date: string | null;
+  end_date: string | null;
+  permit_given_at: string | null;
+  permit_returned_at: string | null;
+  files: string[];
+};
+
+export type ParkingLotAdmin = {
+  id: number;
+  name: string;
+  address: string;
+  payment_email: string;
+  rent_full_year: number;
+  rent_short_term: number;
+  active: boolean;
+  can_manage_money: boolean;
+  photos: { id: string; url: string }[];
+  spots: {
+    number: number;
+    state: "free" | "rented" | "rented_outside_app";
+    renter_name: string | null;
+  }[];
+  rentals: ParkingRentalAdmin[];
+  payments_to_check: {
+    id: number;
+    sender_name: string | null;
+    sender_email: string | null;
+    amount: number | null;
+    received_at: string;
+  }[];
+  last_snow_notice_at: string | null;
+};
+
+export function listParkingAdmin() {
+  return adminFetch<ParkingLotAdmin[]>("/admin/parking");
+}
+
+export function updateParkingLot(
+  lotId: number,
+  data: { rent_full_year?: number; rent_short_term?: number }
+) {
+  return adminFetch<ParkingLotAdmin>(`/admin/parking/lots/${lotId}`, {
+    method: "PATCH",
+    body: JSON.stringify(data),
+  });
+}
+
+export function uploadParkingPhoto(lotId: number, file: File) {
+  const form = new FormData();
+  form.append("file", file);
+  return adminFetch<ParkingLotAdmin>(`/admin/parking/lots/${lotId}/photos`, {
+    method: "POST",
+    body: form,
+  });
+}
+
+export function deleteParkingPhoto(lotId: number, photoId: string) {
+  return adminFetch<ParkingLotAdmin>(`/admin/parking/lots/${lotId}/photos/${photoId}`, {
+    method: "DELETE",
+  });
+}
+
+export function addExistingParkingRenter(
+  lotId: number,
+  data: {
+    spot_number: number;
+    renter_name: string;
+    renter_email: string;
+    renter_phone: string;
+    licence_plate: string | null;
+    monthly_rent: number;
+    language: "fr" | "en";
+  }
+) {
+  return adminFetch<ParkingLotAdmin>(`/admin/parking/lots/${lotId}/existing-renters`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export function releaseParkingSpot(lotId: number, spot: number) {
+  return adminFetch<ParkingLotAdmin>(`/admin/parking/lots/${lotId}/spots/${spot}/release`, {
+    method: "POST",
+  });
+}
+
+export function sendParkingSnowNotice(lotId: number) {
+  return adminFetch<ParkingLotAdmin>(`/admin/parking/lots/${lotId}/snow-notice`, {
+    method: "POST",
+  });
+}
+
+export function updateParkingRental(
+  rentalId: number,
+  data: { monthly_rent?: number; permit_given?: boolean; permit_returned?: boolean }
+) {
+  return adminFetch<ParkingRentalAdmin>(`/admin/parking/rentals/${rentalId}`, {
+    method: "PATCH",
+    body: JSON.stringify(data),
+  });
+}
+
+export function parkingRentalAction(
+  rentalId: number,
+  action: "resend-lease" | "confirm-payment" | "close"
+) {
+  return adminFetch<ParkingRentalAdmin>(`/admin/parking/rentals/${rentalId}/${action}`, {
+    method: "POST",
+  });
+}
+
+export function resolveParkingPayment(paymentId: number) {
+  return adminFetch<ParkingLotAdmin>(`/admin/parking/payments/${paymentId}/resolve`, {
+    method: "POST",
+  });
+}
+
+export function getParkingFileUrl(rentalId: number, kind: string) {
+  return adminFetch<{ url: string }>(`/admin/parking/rentals/${rentalId}/files/${kind}`);
+}

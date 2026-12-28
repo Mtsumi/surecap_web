@@ -42,8 +42,17 @@ export default function SignaturePad({ padRef, disabled = false, onInkChange }: 
 
   useEffect(() => {
     resize();
-    window.addEventListener("resize", resize);
-    return () => window.removeEventListener("resize", resize);
+    let width = canvasRef.current?.offsetWidth ?? 0;
+    // Phones fire "resize" when the address bar hides. Resizing clears the canvas, so only
+    // do it when the width really changed, or the signature is lost while scrolling.
+    const onWindowResize = () => {
+      const next = canvasRef.current?.offsetWidth ?? 0;
+      if (next === width) return;
+      width = next;
+      resize();
+    };
+    window.addEventListener("resize", onWindowResize);
+    return () => window.removeEventListener("resize", onWindowResize);
   }, [resize]);
 
   const point = (event: PointerEvent<HTMLCanvasElement>) => {

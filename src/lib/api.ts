@@ -1076,3 +1076,102 @@ export async function uploadIdentitySelfie(
     form
   );
 }
+
+export type ParkingRule = { key: string; fr: string; en: string };
+
+export type ParkingLot = {
+  id: number;
+  building_id: number;
+  building_name: string;
+  name: string;
+  address: string;
+  rent_full_year: number;
+  rent_short_term: number;
+  available_spots: number;
+  photos: string[];
+  rules: ParkingRule[];
+};
+
+export type ParkingVehicle = {
+  vehicle_make: string;
+  vehicle_model: string;
+  vehicle_year: number;
+  vehicle_color: string;
+  licence_plate: string;
+};
+
+export type ParkingApplication = ParkingVehicle & {
+  language: LocaleCode;
+  renter_name: string;
+  renter_email: string;
+  renter_phone: string;
+  renter2_name: string | null;
+  renter2_email: string | null;
+  renter2_phone: string | null;
+  mailing_address: string;
+  start_date: string;
+  months: number;
+  accepted_rules: string[];
+};
+
+export type ParkingLease = {
+  [K in keyof ParkingVehicle]: ParkingVehicle[K] | null;
+} & {
+  status: "awaiting_signature" | "awaiting_payment" | "active" | "refund_due";
+  lot_name: string;
+  lot_address: string;
+  landlord_name: string;
+  payment_email: string;
+  renter_name: string;
+  renter_email: string;
+  renter2_name: string | null;
+  monthly_rent: number;
+  start_date: string | null;
+  end_date: string | null;
+  spot_number: number | null;
+  rules: ParkingRule[];
+};
+
+/** Lots with at least one free spot. A full lot is not returned. */
+export function fetchParking(): Promise<ParkingLot[]> {
+  return apiFetch<ParkingLot[]>("/public/parking");
+}
+
+export function applyForParking(
+  lotId: number,
+  application: ParkingApplication,
+  licenceFront: File,
+  licenceBack: File
+): Promise<{ email: string }> {
+  const form = new FormData();
+  form.append("application", JSON.stringify(application));
+  form.append("licence_front", licenceFront);
+  form.append("licence_back", licenceBack);
+  // Not retried: a second attempt would be refused as a duplicate application.
+  return postUploadForm(`/public/parking/${lotId}/apply`, form);
+}
+
+export function fetchParkingLease(token: string): Promise<ParkingLease> {
+  return apiFetch(`/public/parking/lease/${encodeURIComponent(token)}`);
+}
+
+export function signParkingLease(
+  token: string,
+  signature: string,
+  signature2: string | null
+): Promise<ParkingLease> {
+  return apiFetch(`/public/parking/lease/${encodeURIComponent(token)}/sign`, {
+    method: "POST",
+    body: JSON.stringify({ signature, signature2 }),
+  });
+}
+
+export function changeParkingVehicle(
+  token: string,
+  vehicle: ParkingVehicle
+): Promise<ParkingLease> {
+  return apiFetch(`/public/parking/lease/${encodeURIComponent(token)}/vehicle`, {
+    method: "POST",
+    body: JSON.stringify(vehicle),
+  });
+}
