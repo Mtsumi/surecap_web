@@ -66,7 +66,8 @@ export function confirmationTenants(
   prep: RenewalConfirmationPrep
 ): ConfirmationTenantRow[] {
   const remote = prep.docuseal?.signers ?? [];
-  if (remote.length) {
+  const submission = (prep.docuseal?.status ?? "").trim().toLowerCase();
+  if (remote.length && submission !== "cancelled") {
     return remote.map((signer) => ({
       key: `person-${signer.person_id}`,
       name: signer.name?.trim() || "—",
@@ -91,10 +92,13 @@ export function confirmationSignedProgress(prep: RenewalConfirmationPrep): {
   total: number;
 } {
   const tenants = confirmationTenants(prep);
+  const submission = (prep.docuseal?.status ?? "").trim().toLowerCase();
   const total = prep.docuseal?.signer_count ?? tenants.length;
   const signed =
-    prep.docuseal?.signed_count ??
-    tenants.filter((row) => row.status === "signed").length;
+    submission === "cancelled"
+      ? 0
+      : (prep.docuseal?.signed_count ??
+        tenants.filter((row) => row.status === "signed").length);
   return { signed, total };
 }
 

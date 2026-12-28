@@ -120,6 +120,40 @@ describe("renewal confirmation helpers", () => {
     ).toMatch(/^Signed · /);
   });
 
+  it("falls back to lease tenants after a cancelled submission", () => {
+    const cancelled = prep({
+      confirmation_status: "pending",
+      docuseal: {
+        available: true,
+        submission_id: 44,
+        status: "cancelled",
+        signed_count: 1,
+        signer_count: 2,
+        signers: [
+          {
+            person_id: 11,
+            name: "Alex Martin",
+            email: "alex.martin@example.com",
+            status: "signed",
+            signed_at: "2026-12-21T18:00:00+00:00",
+            last_reminded_at: null,
+          },
+        ],
+        missing_emails: ["Sam Martin"],
+        template_available: true,
+        sent_at: "2026-12-21T17:00:00+00:00",
+        completed_at: null,
+      },
+    });
+    expect(confirmationTenants(cancelled).map((row) => row.status)).toEqual([
+      "sent",
+      "sent",
+    ]);
+    expect(confirmationSignedProgress(cancelled)).toEqual({ signed: 0, total: 2 });
+    expect(confirmationCanSend(cancelled)).toBe(true);
+    expect(confirmationCanCancel(cancelled)).toBe(false);
+  });
+
   it("reads envelope error messages from confirmation routes", () => {
     expect(
       confirmationErrorMessage(
