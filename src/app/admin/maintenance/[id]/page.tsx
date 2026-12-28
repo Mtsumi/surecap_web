@@ -22,6 +22,7 @@ import {
 } from "@/lib/adminApi";
 import { useAdminLocaleContext } from "../../AdminLocaleContext";
 import { adminUi } from "@/lib/adminUi";
+import { formatAdminDateTime } from "@/lib/adminDateTime";
 import { formatAdminFetchError } from "@/lib/adminFetchError";
 import {
   maintenanceCategoryLabel,
@@ -467,8 +468,11 @@ export default function MaintenanceDetailPage() {
           <h2 className={adminUi.sectionTitle}>{t("maintenanceProposeVisitScheduled")}</h2>
           {ticket.visit_window_start && ticket.visit_window_end ? (
             <p className="text-sm text-[var(--ml-ink)]">
-              {new Date(ticket.visit_window_start).toLocaleString()} –{" "}
-              {new Date(ticket.visit_window_end).toLocaleString()}
+              {formatAdminDateTime(ticket.visit_window_start, locale) ??
+                new Date(ticket.visit_window_start).toLocaleString()}{" "}
+              –{" "}
+              {formatAdminDateTime(ticket.visit_window_end, locale) ??
+                new Date(ticket.visit_window_end).toLocaleString()}
             </p>
           ) : null}
           {ticket.visit_vacant ? (

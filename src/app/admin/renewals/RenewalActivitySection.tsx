@@ -13,6 +13,7 @@ import {
   confirmationStatusLabel,
   deriveTenantAnswer,
   formatActivityDateTime,
+  formatVisitDateTime,
   visitStatusLabel,
 } from "@/lib/renewalPilotHelpers";
 import { RenewalFileThumb } from "./RenewalFileThumb";
@@ -114,7 +115,7 @@ export function RenewalActivitySection({
             {latestVisit ? (
               <div className="mt-2 space-y-1 text-sm">
                 <p className="font-semibold">
-                  {formatActivityDateTime(latestVisit.starts_at, "en") ?? "—"}
+                  {formatVisitDateTime(latestVisit.starts_at, "en") ?? "—"}
                 </p>
                 <p>{visitStatusLabel(latestVisit.status)}</p>
                 <p className="text-slate-600">
@@ -127,7 +128,7 @@ export function RenewalActivitySection({
                   <ul className="mt-2 space-y-1 text-xs text-slate-600">
                     {olderVisits.map((visit) => (
                       <li key={visit.id}>
-                        {formatActivityDateTime(visit.starts_at, "en") ?? "—"}
+                        {formatVisitDateTime(visit.starts_at, "en") ?? "—"}
                         {" · "}
                         {visitStatusLabel(visit.status)}
                         {visit.janitor_name ? ` · ${visit.janitor_name}` : ""}
