@@ -1,7 +1,7 @@
 /** Status-aware lines, detail strip, and timeline for admin applications. */
 
 import type { AdminMessageKey } from "./adminI18n";
-import { formatAdminDateTime } from "./adminDateTime";
+import { formatMontrealDateTime } from "./adminDateTime";
 
 export type ApplicationTimestampFields = {
   status: string;
@@ -24,7 +24,7 @@ export function applicationStatusTimestamp(
   app: ApplicationTimestampFields,
   locale: "fr" | "en"
 ): TimestampLine | null {
-  const fmt = (v: string | null | undefined) => formatAdminDateTime(v, locale);
+  const fmt = (v: string | null | undefined) => formatMontrealDateTime(v, locale);
 
   if (app.status === "accepted") {
     const when = fmt(app.accepted_at) ?? fmt(app.updated_at);
@@ -53,7 +53,7 @@ export function applicationTimestampStrip(
 ): TimestampLine[] {
   const parts: TimestampLine[] = [];
   const push = (labelKey: AdminMessageKey, raw: string | null | undefined) => {
-    const when = formatAdminDateTime(raw, locale);
+    const when = formatMontrealDateTime(raw, locale);
     if (when) parts.push({ labelKey, when });
   };
 
@@ -100,7 +100,7 @@ export function applicationTimelineEvents(
     if (raw == null || raw === "") return;
     const date = new Date(raw);
     if (Number.isNaN(date.getTime())) return;
-    const when = formatAdminDateTime(date, locale);
+    const when = formatMontrealDateTime(date, locale);
     if (!when) return;
     events.push({ labelKey, when, atMs: date.getTime() });
   };

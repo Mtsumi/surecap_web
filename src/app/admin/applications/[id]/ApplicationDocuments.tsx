@@ -26,7 +26,7 @@ import {
   uploadQualityBanner,
   uploadQualityTone,
 } from "@/lib/uploadQuality";
-import { formatAdminDateTime } from "@/lib/adminDateTime";
+import { formatMontrealDateTime } from "@/lib/adminDateTime";
 import { useAdminCopy } from "../../AdminLocaleContext";
 import { PdfCanvasPreview } from "./PdfCanvasPreview";
 
@@ -507,7 +507,7 @@ export default function ApplicationDocuments({
             {t("appDetailDocsCreditSentBody")}
           </p>
           {(() => {
-            const when = formatAdminDateTime(creditCheckRequestedAt, locale);
+            const when = formatMontrealDateTime(creditCheckRequestedAt, locale);
             return when ? (
               <p className="mt-2 text-xs text-[var(--ml-steel)]">
                 {t("appDetailDocsCreditSentAt").replace("{when}", when)}
