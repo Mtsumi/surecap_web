@@ -143,6 +143,7 @@ export function confirmationSendBlocked(prep: RenewalConfirmationPrep): boolean 
 
 export function confirmationIsSent(prep: RenewalConfirmationPrep): boolean {
   const confirmation = (prep.confirmation_status ?? "").trim().toLowerCase();
+  if (confirmation === "signed") return false;
   const submission = (prep.docuseal?.status ?? "").trim().toLowerCase();
   return confirmation === "sent" || submission === "sent";
 }

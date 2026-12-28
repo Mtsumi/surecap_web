@@ -102,6 +102,7 @@ export function RenewalConfirmationSection({
   const [busy, setBusy] = useState(false);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   const loadedIdRef = useRef<number | null>(null);
+  const busyRef = useRef(false);
 
   async function load(isCancelled?: () => boolean) {
     const requestedId = renewalId;
@@ -145,6 +146,8 @@ export function RenewalConfirmationSection({
   }, [renewalId, refreshKey]);
 
   async function runAction(action: () => Promise<unknown>) {
+    if (busyRef.current) return;
+    busyRef.current = true;
     const actionRenewalId = renewalId;
     setBusy(true);
     setError(null);
@@ -158,6 +161,7 @@ export function RenewalConfirmationSection({
       if (loadedIdRef.current !== actionRenewalId) return;
       setError(e instanceof Error ? e.message : t.actionError);
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   }

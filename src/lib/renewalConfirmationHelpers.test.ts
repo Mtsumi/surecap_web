@@ -103,6 +103,12 @@ describe("renewal confirmation helpers", () => {
     expect(confirmationCanSend(sent)).toBe(false);
     expect(confirmationCanRemind(sent)).toBe(true);
     expect(confirmationCanCancel(sent)).toBe(true);
+    const signedUpload = {
+      ...sent,
+      confirmation_status: "signed",
+    };
+    expect(confirmationCanRemind(signedUpload)).toBe(false);
+    expect(confirmationCanCancel(signedUpload)).toBe(false);
   });
 
   it("blocks send when a tenant has no email", () => {
