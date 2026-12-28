@@ -66,6 +66,7 @@ function parseRentInput(value: string): number | null {
 export default function RenewalsPage() {
   const [rows, setRows] = useState<Renewal[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [activityVersion, setActivityVersion] = useState(0);
   const [building, setBuilding] = useState("");
   const [status, setStatus] = useState("");
   const [query, setQuery] = useState("");
@@ -157,6 +158,7 @@ export default function RenewalsPage() {
       setRows((current) =>
         current.map((row) => (row.id === updated.id ? { ...row, ...updated } : row))
       );
+      setActivityVersion((v) => v + 1);
       return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to save suggested rent");
@@ -515,7 +517,7 @@ export default function RenewalsPage() {
               <p className="mt-2 text-sm text-slate-600">No people on this renewal</p>
             )}
             {selectedNotes && <p className="mt-4">{selectedNotes}</p>}
-            <RenewalActivitySection renewalId={selected.id} />
+            <RenewalActivitySection renewalId={selected.id} refreshKey={activityVersion} />
             <button
               onClick={() => void generateLetter()}
               className="mt-7 w-full rounded bg-slate-900 px-4 py-2 font-semibold text-white sm:w-auto"
