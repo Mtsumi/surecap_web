@@ -1,7 +1,7 @@
 /** Pure helpers for the renewals pilot Team switches and drawer activity. */
 
 import type { AdminUser } from "./adminApi";
-import { formatAdminDateTime } from "./adminDateTime";
+import { formatAdminDateTime, formatMontrealDateTime } from "./adminDateTime";
 import { userRoles } from "./maintenanceAdmin";
 
 const OFFSET_RE = /(?:Z|[+-]\d{2}:\d{2}|[+-]\d{4})$/i;
@@ -74,6 +74,15 @@ export function formatActivityDateTime(
   const date = parseActivityTimestamp(value);
   if (!date) return null;
   return formatAdminDateTime(date, locale);
+}
+
+export function formatVisitDateTime(
+  value: string | null | undefined,
+  locale: "fr" | "en" = "en"
+): string | null {
+  const date = parseActivityTimestamp(value);
+  if (!date) return null;
+  return formatMontrealDateTime(date, locale);
 }
 
 export function confirmationStatusLabel(

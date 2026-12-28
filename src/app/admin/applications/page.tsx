@@ -18,7 +18,7 @@ import {
   type ApplicationStatus,
 } from "@/lib/adminStatus";
 import { formatAdminFetchError } from "@/lib/adminFetchError";
-import { formatAdminDateTime } from "@/lib/adminDateTime";
+import { formatMontrealDateTime } from "@/lib/adminDateTime";
 import { applicationStatusTimestamp } from "@/lib/applicationTimestamps";
 import {
   buildingsForApplicationsUser,
@@ -191,7 +191,7 @@ export default function ApplicationsPage() {
       {!loading && !error && items.length > 0 && (
         <ul className={`${adminUi.list} mt-6`}>
           {items.map((app) => {
-            const created = formatAdminDateTime(app.created_at, locale);
+            const created = formatMontrealDateTime(app.created_at, locale);
             const statusLine = applicationStatusTimestamp(app, locale);
             const statusText =
               statusLine && statusLine.labelKey !== "appTsStatusCreated"

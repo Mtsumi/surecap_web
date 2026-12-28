@@ -3,6 +3,7 @@ import type { AdminUser } from "./adminApi";
 import {
   deriveTenantAnswer,
   formatActivityDateTime,
+  formatVisitDateTime,
   parseActivityTimestamp,
   showsRenewalVisitsSwitch,
   type RenewalActivityEvent,
@@ -122,11 +123,27 @@ describe("parseActivityTimestamp", () => {
     expect(parseActivityTimestamp(null)).toBeNull();
   });
 
-  it("formats parsed values in America/Toronto", () => {
-    const formatted = formatActivityDateTime("2026-11-03T19:22:00+00:00", "en");
+  it("formats parsed activity values in the viewer time zone", () => {
+    const iso = "2026-11-03T19:22:00+00:00";
+    const formatted = formatActivityDateTime(iso, "en");
+    const expected = new Date(iso).toLocaleString("en-CA", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZoneName: "short",
+    });
+    expect(formatted).toBe(expected);
+    expect(formatActivityDateTime("2026-11-03T19:22:00", "en")).toBeNull();
+  });
+
+  it("formats renewal visit times in America/Toronto labelled ET", () => {
+    const formatted = formatVisitDateTime("2026-11-03T19:22:00+00:00", "en");
     expect(formatted).toMatch(/2026/);
     expect(formatted).toMatch(/2:22|14:22/);
-    expect(formatActivityDateTime("2026-11-03T19:22:00", "en")).toBeNull();
+    expect(formatted).toMatch(/ET$/);
+    expect(formatVisitDateTime("2026-11-03T19:22:00", "en")).toBeNull();
   });
 });
 

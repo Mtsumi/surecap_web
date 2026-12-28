@@ -43,7 +43,7 @@ import {
 import { useAdminLocaleContext } from "../../AdminLocaleContext";
 import type { AdminMessageKey } from "@/lib/adminI18n";
 import { formatAdminFetchError } from "@/lib/adminFetchError";
-import { formatAdminDateTime } from "@/lib/adminDateTime";
+import { formatMontrealDateTime } from "@/lib/adminDateTime";
 import {
   applicationStatusTimestamp,
   applicationTimelineEvents,
@@ -853,7 +853,7 @@ export default function ApplicationDetailPage() {
             <p className={`${adminUi.pageSubtitle} mt-4`}>
               {t("draftNudgeSent").replace(
                 "{when}",
-                formatAdminDateTime(app.draft_nudge_sent_at, locale) ?? ""
+                formatMontrealDateTime(app.draft_nudge_sent_at, locale) ?? ""
               )}
             </p>
           ) : null}
@@ -861,7 +861,7 @@ export default function ApplicationDetailPage() {
             <p className={`${adminUi.pageSubtitle} mt-2`}>
               {t("applicantNudgeSent").replace(
                 "{when}",
-                formatAdminDateTime(app.applicant_draft_nudge_sent_at, locale) ??
+                formatMontrealDateTime(app.applicant_draft_nudge_sent_at, locale) ??
                   ""
               )}
             </p>
