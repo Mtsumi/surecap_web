@@ -206,3 +206,101 @@ export async function downloadRenewalFile(
   const blob = await fetchRenewalFileBlob(renewalId, fileId, "attachment");
   triggerBlobDownload(blob, filename);
 }
+
+export type DashboardTaskCategory =
+  | "renewal"
+  | "late_rent"
+  | "inspection"
+  | "other";
+
+export type DashboardBuilding = {
+  id: number;
+  name: string;
+};
+
+export type DashboardIncreaseItem = {
+  id: number;
+  building_id: number;
+  building_name: string;
+  unit_id: number;
+  unit_number: string;
+  status: string;
+  distribution_date: string | null;
+  lease_end: string | null;
+  days_until_distribution: number | null;
+  overdue: boolean;
+  current_rent: number | null;
+};
+
+export type DashboardMissingNoticeItem = {
+  id: number;
+  building_id: number;
+  building_name: string;
+  unit_id: number;
+  unit_number: string;
+  status: string;
+  lease_end: string | null;
+  current_rent: number | null;
+  proposed_rent: number | null;
+};
+
+export type DashboardTaskItem = {
+  id: number;
+  task_type: string;
+  category: DashboardTaskCategory;
+  building_id: number;
+  building_name: string | null;
+  unit_id: number | null;
+  unit_number: string | null;
+  renewal_id: number | null;
+  assignee_admin_user_id: number | null;
+  due_at: string | null;
+  status: string;
+  title: string | null;
+  created_at: string | null;
+  done_at: string | null;
+  days_left: number | null;
+  days_late: number | null;
+  overdue: boolean;
+};
+
+export type DashboardCounts = {
+  needs_increase: number;
+  needs_increase_overdue: number;
+  missing_notice_date: number;
+  tasks_total: number;
+  tasks_overdue: number;
+  tasks_by_type: Record<DashboardTaskCategory, number>;
+};
+
+export type StaffDashboardResponse = {
+  window_days: number;
+  is_super_admin: boolean;
+  show_rents: boolean;
+  buildings: DashboardBuilding[];
+  counts: DashboardCounts;
+  needs_increase: DashboardIncreaseItem[];
+  missing_notice_date: DashboardMissingNoticeItem[];
+  tasks: DashboardTaskItem[];
+  tasks_by_type: Record<DashboardTaskCategory, DashboardTaskItem[]>;
+};
+
+export function getStaffDashboard(params?: {
+  building_id?: number | null;
+  task_type?: string | null;
+  window_days?: number;
+}) {
+  const query = new URLSearchParams();
+  if (params?.building_id != null) {
+    query.set("building_id", String(params.building_id));
+  }
+  if (params?.task_type) {
+    query.set("task_type", params.task_type);
+  }
+  if (params?.window_days != null) {
+    query.set("window_days", String(params.window_days));
+  }
+  const qs = query.toString();
+  const path = qs ? "/admin/tasks/dashboard?" + qs : "/admin/tasks/dashboard";
+  return renewalPilotFetch<StaffDashboardResponse>(path);
+}

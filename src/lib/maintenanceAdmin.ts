@@ -119,7 +119,7 @@ export function canAccessApplications(user: AdminUser | null | undefined): boole
 export function adminHomePath(user: AdminUser | null | undefined): string {
   if (!user?.active) return "/admin/login";
   if (user.must_change_password) return "/admin/account?required=1";
-  if (canAccessApplications(user)) return "/admin/applications";
+  if (user.is_super_admin || canAccessApplications(user)) return "/admin/dashboard";
   if (canAccessMaintenance(user)) return "/admin/maintenance";
   return "/admin/account";
 }

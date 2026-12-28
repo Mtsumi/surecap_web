@@ -126,6 +126,16 @@ export default function RenewalsPage() {
   }, []);
 
   useEffect(() => {
+    if (typeof window === "undefined" || rows.length === 0) return;
+    const raw = new URLSearchParams(window.location.search).get("renewal");
+    if (!raw) return;
+    const targetId = Number(raw);
+    if (Number.isInteger(targetId) && rows.some((row) => row.id === targetId)) {
+      setSelectedId((prev) => (prev == null ? targetId : prev));
+    }
+  }, [rows]);
+
+  useEffect(() => {
     if (selectedId != null && !visible.some((row) => row.id === selectedId)) {
       setSelectedId(null);
     }
