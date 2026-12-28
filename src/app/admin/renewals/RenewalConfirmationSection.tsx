@@ -104,20 +104,27 @@ export function RenewalConfirmationSection({
   const loadedIdRef = useRef<number | null>(null);
 
   async function load(isCancelled?: () => boolean) {
+    const requestedId = renewalId;
+    const stale = () =>
+      Boolean(isCancelled?.()) || loadedIdRef.current !== requestedId;
     setError(null);
     try {
-      const [next, me] = await Promise.all([
-        getRenewalConfirmation(renewalId),
-        adminMe(),
-      ]);
-      if (isCancelled?.()) return;
+      const next = await getRenewalConfirmation(requestedId);
+      if (stale()) return;
       setPrep(next);
-      setIsSuperAdmin(Boolean(me.is_super_admin));
+      try {
+        const me = await adminMe();
+        if (stale()) return;
+        setIsSuperAdmin(Boolean(me.is_super_admin));
+      } catch {
+        if (stale()) return;
+        setIsSuperAdmin(false);
+      }
     } catch (e) {
-      if (isCancelled?.()) return;
+      if (stale()) return;
       setError(e instanceof Error ? e.message : t.loadError);
     } finally {
-      if (!isCancelled?.()) setLoading(false);
+      if (!stale()) setLoading(false);
     }
   }
 
@@ -138,13 +145,17 @@ export function RenewalConfirmationSection({
   }, [renewalId, refreshKey]);
 
   async function runAction(action: () => Promise<unknown>) {
+    const actionRenewalId = renewalId;
     setBusy(true);
     setError(null);
     try {
       await action();
+      if (loadedIdRef.current !== actionRenewalId) return;
       await load();
+      if (loadedIdRef.current !== actionRenewalId) return;
       onChanged?.();
     } catch (e) {
+      if (loadedIdRef.current !== actionRenewalId) return;
       setError(e instanceof Error ? e.message : t.actionError);
     } finally {
       setBusy(false);
