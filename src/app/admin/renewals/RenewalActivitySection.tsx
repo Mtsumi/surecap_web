@@ -55,6 +55,9 @@ export function RenewalActivitySection({ renewalId }: { renewalId: number }) {
   const confirmationFiles = (activity?.files ?? []).filter(
     (file) => file.kind === "acceptance_confirmation"
   );
+  const answerProofFiles = (activity?.files ?? []).filter(
+    (file) => file.kind === "refusal_proof"
+  );
   const answer = activity ? deriveTenantAnswer(activity) : null;
   const events = activity?.events ?? [];
   const noRefusal = formatActivityDateTime(
@@ -161,6 +164,22 @@ export function RenewalActivitySection({ renewalId }: { renewalId: number }) {
             ) : (
               <p className="mt-2 text-sm text-slate-600">No answer recorded</p>
             )}
+            {answerProofFiles.length ? (
+              <div className="mt-3">
+                <p className="text-xs text-slate-600">Screenshots of the tenant's text or email</p>
+                <ul className="mt-2 grid grid-cols-2 gap-4 sm:grid-cols-3">
+                  {answerProofFiles.map((file) => (
+                    <li key={file.id}>
+                      <RenewalFileThumb
+                        renewalId={renewalId}
+                        file={file}
+                        onError={setFileError}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
           </article>
 
           <article className={adminUi.cardPad}>
