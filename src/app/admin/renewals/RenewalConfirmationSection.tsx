@@ -117,9 +117,10 @@ export function RenewalConfirmationSection({
         const me = await adminMe();
         if (stale()) return;
         setIsSuperAdmin(Boolean(me.is_super_admin));
-      } catch {
+      } catch (e) {
         if (stale()) return;
         setIsSuperAdmin(false);
+        setError(e instanceof Error ? e.message : t.loadError);
       }
     } catch (e) {
       if (stale()) return;
@@ -248,11 +249,13 @@ export function RenewalConfirmationSection({
                   <button
                     type="button"
                     className={adminUi.link}
-                    onClick={() =>
-                      openRenewalFileInline(renewalId, file.id).catch((e) =>
-                        setError(e instanceof Error ? e.message : t.fileError)
-                      )
-                    }
+                    onClick={() => {
+                      const requestedId = renewalId;
+                      openRenewalFileInline(requestedId, file.id).catch((e) => {
+                        if (loadedIdRef.current !== requestedId) return;
+                        setError(e instanceof Error ? e.message : t.fileError);
+                      });
+                    }}
                   >
                     {t.view}
                   </button>
@@ -267,11 +270,13 @@ export function RenewalConfirmationSection({
                   type="button"
                   className={adminUi.btnSecondary}
                   disabled={busy || prep.docuseal?.template_available === false}
-                  onClick={() =>
-                    openRenewalConfirmationPreview(renewalId).catch((e) =>
-                      setError(e instanceof Error ? e.message : t.previewError)
-                    )
-                  }
+                  onClick={() => {
+                    const requestedId = renewalId;
+                    openRenewalConfirmationPreview(requestedId).catch((e) => {
+                      if (loadedIdRef.current !== requestedId) return;
+                      setError(e instanceof Error ? e.message : t.previewError);
+                    });
+                  }}
                 >
                   {t.preview}
                 </button>
