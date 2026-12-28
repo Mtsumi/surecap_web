@@ -1,0 +1,166 @@
+/** Display helpers for DocuSeal renewal confirmation on the admin drawer. */
+
+import { confirmationStatusLabel, formatActivityDateTime } from "./renewalPilotHelpers";
+
+export type RenewalConfirmationPerson = {
+  id: number;
+  name: string;
+  role: string;
+  email: string | null;
+  phone: string | null;
+};
+
+export type RenewalConfirmationFile = {
+  id: number;
+  original_filename: string;
+  content_type: string | null;
+  byte_size: number;
+  uploaded_at: string | null;
+};
+
+export type RenewalDocusealSigner = {
+  person_id: number;
+  name: string;
+  email: string | null;
+  status: string;
+  signed_at: string | null;
+  last_reminded_at: string | null;
+};
+
+export type RenewalDocusealState = {
+  available: boolean;
+  submission_id: number | null;
+  status: string | null;
+  signed_count: number;
+  signer_count: number;
+  signers: RenewalDocusealSigner[];
+  missing_emails: string[];
+  template_available: boolean;
+  sent_at: string | null;
+  completed_at: string | null;
+};
+
+export type RenewalConfirmationPrep = {
+  renewal_id: number;
+  confirmation_status: string | null;
+  template_path: string | null;
+  signers: RenewalConfirmationPerson[];
+  signer_count: number;
+  files: RenewalConfirmationFile[];
+  docuseal: RenewalDocusealState | null;
+};
+
+export type ConfirmationTenantRow = {
+  key: string;
+  name: string;
+  email: string | null;
+  status: string;
+  signed_at: string | null;
+};
+
+export function isRenewalTenant(person: { role?: string | null }): boolean {
+  return (person.role ?? "tenant") === "tenant";
+}
+
+export function confirmationTenants(
+  prep: RenewalConfirmationPrep
+): ConfirmationTenantRow[] {
+  const remote = prep.docuseal?.signers ?? [];
+  const submission = (prep.docuseal?.status ?? "").trim().toLowerCase();
+  if (remote.length && submission !== "cancelled") {
+    return remote.map((signer) => ({
+      key: `person-${signer.person_id}`,
+      name: signer.name?.trim() || "—",
+      email: signer.email,
+      status: signer.status,
+      signed_at: signer.signed_at,
+    }));
+  }
+  return (prep.signers ?? [])
+    .filter(isRenewalTenant)
+    .map((person) => ({
+      key: `person-${person.id}`,
+      name: person.name?.trim() || "—",
+      email: person.email,
+      status: "sent",
+      signed_at: null,
+    }));
+}
+
+export function confirmationSignedProgress(prep: RenewalConfirmationPrep): {
+  signed: number;
+  total: number;
+} {
+  const tenants = confirmationTenants(prep);
+  const submission = (prep.docuseal?.status ?? "").trim().toLowerCase();
+  const total = prep.docuseal?.signer_count ?? tenants.length;
+  const signed =
+    submission === "cancelled"
+      ? 0
+      : (prep.docuseal?.signed_count ??
+        tenants.filter((row) => row.status === "signed").length);
+  return { signed, total };
+}
+
+export function confirmationSignerChipLabel(
+  status: string | null | undefined,
+  signedAt: string | null | undefined,
+  locale: "fr" | "en" = "en"
+): string {
+  const key = (status ?? "").trim().toLowerCase();
+  if (key === "opened") return locale === "fr" ? "Ouvert" : "Opened";
+  if (key === "declined") return locale === "fr" ? "Refusé" : "Declined";
+  if (key === "signed") {
+    const when = formatActivityDateTime(signedAt, locale);
+    const signed = locale === "fr" ? "Signé" : "Signed";
+    return when ? `${signed} · ${when}` : signed;
+  }
+  return locale === "fr" ? "Non signé" : "Not signed";
+}
+
+export function confirmationPlainStatus(
+  status: string | null | undefined
+): string {
+  return confirmationStatusLabel(status);
+}
+
+export function confirmationMissingEmails(
+  prep: RenewalConfirmationPrep
+): string[] {
+  if (prep.docuseal?.missing_emails?.length) {
+    return prep.docuseal.missing_emails.filter((name) => name.trim());
+  }
+  return confirmationTenants(prep)
+    .filter((row) => !(row.email ?? "").trim())
+    .map((row) => row.name);
+}
+
+export function confirmationSendBlocked(prep: RenewalConfirmationPrep): boolean {
+  if (confirmationMissingEmails(prep).length) return true;
+  if (prep.docuseal && prep.docuseal.template_available === false) return true;
+  return false;
+}
+
+export function confirmationIsSent(prep: RenewalConfirmationPrep): boolean {
+  const confirmation = (prep.confirmation_status ?? "").trim().toLowerCase();
+  if (confirmation === "signed") return false;
+  const submission = (prep.docuseal?.status ?? "").trim().toLowerCase();
+  return confirmation === "sent" || submission === "sent";
+}
+
+export function confirmationCanSend(prep: RenewalConfirmationPrep): boolean {
+  if (confirmationIsSent(prep)) return false;
+  const confirmation = (prep.confirmation_status ?? "").trim().toLowerCase();
+  if (confirmation === "signed") return false;
+  return confirmation === "pending" || confirmation === "not_needed" || !confirmation;
+}
+
+export function confirmationCanRemind(prep: RenewalConfirmationPrep): boolean {
+  if (!confirmationIsSent(prep)) return false;
+  const { signed, total } = confirmationSignedProgress(prep);
+  return total > 0 && signed < total;
+}
+
+export function confirmationCanCancel(prep: RenewalConfirmationPrep): boolean {
+  return confirmationIsSent(prep);
+}
