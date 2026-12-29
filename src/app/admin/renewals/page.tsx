@@ -68,6 +68,7 @@ export default function RenewalsPage() {
   const [rows, setRows] = useState<Renewal[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [activityVersion, setActivityVersion] = useState(0);
+  const [confirmationSyncVersion, setConfirmationSyncVersion] = useState(0);
   const [building, setBuilding] = useState("");
   const [status, setStatus] = useState("");
   const [query, setQuery] = useState("");
@@ -533,9 +534,13 @@ export default function RenewalsPage() {
                 renewalId={selected.id}
                 refreshKey={activityVersion}
                 onChanged={() => setActivityVersion((v) => v + 1)}
+                onSynced={() => setConfirmationSyncVersion((v) => v + 1)}
               />
             ) : null}
-            <RenewalActivitySection renewalId={selected.id} refreshKey={activityVersion} />
+            <RenewalActivitySection
+              renewalId={selected.id}
+              refreshKey={activityVersion + confirmationSyncVersion}
+            />
             <button
               onClick={() => void generateLetter()}
               className="mt-7 w-full rounded bg-slate-900 px-4 py-2 font-semibold text-white sm:w-auto"
