@@ -164,3 +164,18 @@ export function confirmationCanRemind(prep: RenewalConfirmationPrep): boolean {
 export function confirmationCanCancel(prep: RenewalConfirmationPrep): boolean {
   return confirmationIsSent(prep);
 }
+
+export function confirmationLastSendCancelled(prep: RenewalConfirmationPrep): boolean {
+  const confirmation = (prep.confirmation_status ?? "").trim().toLowerCase();
+  const submission = (prep.docuseal?.status ?? "").trim().toLowerCase();
+  return submission === "cancelled" && confirmation !== "signed" && confirmation !== "sent";
+}
+
+export function confirmationAwaitingSignatures(prep: RenewalConfirmationPrep | null): boolean {
+  if (!prep) return false;
+  const confirmation = (prep.confirmation_status ?? "").trim().toLowerCase();
+  if (confirmation === "signed") return false;
+  const submission = (prep.docuseal?.status ?? "").trim().toLowerCase();
+  if (submission) return submission === "sent";
+  return confirmation === "sent";
+}

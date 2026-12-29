@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  confirmationAwaitingSignatures,
   confirmationCanCancel,
+  confirmationLastSendCancelled,
   confirmationCanRemind,
   confirmationCanSend,
   confirmationMissingEmails,
@@ -167,5 +169,44 @@ describe("renewal confirmation helpers", () => {
         "Request failed"
       )
     ).toBe("Super admin required");
+  });
+});
+
+describe("renewal confirmation refresh and cancellation", () => {
+  const base = prep().docuseal!;
+
+  it("polls only while a sent confirmation is waiting for signatures", () => {
+    const waiting = prep({
+      confirmation_status: "sent",
+      docuseal: { ...base, status: "sent", signed_count: 1 },
+    });
+    expect(confirmationAwaitingSignatures(waiting)).toBe(true);
+    expect(confirmationAwaitingSignatures(prep())).toBe(false);
+    expect(confirmationAwaitingSignatures(null)).toBe(false);
+    expect(
+      confirmationAwaitingSignatures({
+        ...waiting,
+        confirmation_status: "signed",
+        docuseal: { ...base, status: "completed" },
+      })
+    ).toBe(false);
+    expect(
+      confirmationAwaitingSignatures(
+        prep({ docuseal: { ...base, status: "cancelled" } })
+      )
+    ).toBe(false);
+  });
+
+  it("recognizes a cancelled last send unless a signed form was uploaded", () => {
+    const cancelled = prep({ docuseal: { ...base, status: "cancelled" } });
+    expect(confirmationLastSendCancelled(cancelled)).toBe(true);
+    expect(
+      confirmationLastSendCancelled({ ...cancelled, confirmation_status: "signed" })
+    ).toBe(false);
+    expect(
+      confirmationLastSendCancelled(
+        prep({ confirmation_status: "sent", docuseal: { ...base, status: "sent" } })
+      )
+    ).toBe(false);
   });
 });
