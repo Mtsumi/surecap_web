@@ -143,6 +143,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       const allowed =
         pathname.startsWith("/admin/dashboard") ||
         pathname.startsWith("/admin/applications") ||
+        pathname.startsWith("/admin/parking") ||
         pathname.startsWith("/admin/maintenance") ||
         pathname.startsWith("/admin/notifications") ||
         pathname.startsWith("/admin/account") ||
@@ -200,7 +201,10 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       ? [
           { href: "/admin/dashboard", label: t("navDashboard") },
           ...(canAccessApplications(user)
-            ? [{ href: "/admin/applications", label: t("navApplications") }]
+            ? [
+                { href: "/admin/applications", label: t("navApplications") },
+                { href: "/admin/parking", label: t("navParking") },
+              ]
             : []),
           ...(canAccessMaintenance(user)
             ? [{ href: "/admin/maintenance", label: t("navMaintenance") }]
@@ -213,7 +217,10 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       : [
           { href: "/admin/dashboard", label: t("navDashboard") },
           ...(canAccessApplications(user)
-            ? [{ href: "/admin/applications", label: t("navApplications") }]
+            ? [
+                { href: "/admin/applications", label: t("navApplications") },
+                { href: "/admin/parking", label: t("navParking") },
+              ]
             : []),
           { href: "/admin/buildings", label: t("navBuildings") },
           { href: "/admin/listings", label: t("navListingQr") },

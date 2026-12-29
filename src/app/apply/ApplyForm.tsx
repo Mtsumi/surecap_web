@@ -56,6 +56,7 @@ import {
 import { Locale, type MessageKey, t } from "@/lib/i18n";
 import { useSyncedLocale } from "@/lib/useSyncedLocale";
 import LocaleToggle from "@/components/LocaleToggle";
+import ParkingCards from "@/components/ParkingCards";
 import {
   ApplyFieldErrors,
   ApplyValidationCode,
@@ -1509,6 +1510,9 @@ export default function ApplyForm() {
               ))}
             </ul>
           )}
+          <div className="mt-6">
+            <ParkingCards locale={locale} />
+          </div>
         </section>
       )}
 
@@ -1566,6 +1570,9 @@ export default function ApplyForm() {
               );
             })}
           </ul>
+          <div className="mt-6">
+            <ParkingCards locale={locale} buildingNames={[selectedBuilding.name]} />
+          </div>
         </section>
       )}
 
