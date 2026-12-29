@@ -10,6 +10,7 @@ import StepDocumentUpload from "./StepDocumentUpload";
 import StepIncomeUpload from "./StepIncomeUpload";
 import {
   ApiError,
+  type ApplicationEditSession,
   ApplicationSubmit,
   Building,
   type CreditConsent,
@@ -40,7 +41,12 @@ import {
   saveApplyProgress,
 } from "@/lib/applyStorage";
 import { buildingLabel } from "@/lib/buildingLabel";
-import { IdDocumentKind, idUploadComplete } from "@/lib/documentUpload";
+import { applicationToFormFields, clearEmptiedFields } from "@/lib/applicationEdit";
+import {
+  IdDocumentKind,
+  idUploadComplete,
+  inferIdKindFromDocumentTypes,
+} from "@/lib/documentUpload";
 import {
   AdditionalIncomeKind,
   EmploymentType,
@@ -362,7 +368,13 @@ function isFormStep(value: string): value is (typeof FORM_STEPS)[number] {
   return (FORM_STEPS as string[]).includes(value);
 }
 
-export default function ApplyForm() {
+/** A submitted application the applicant reopened from their edit link. */
+export type ApplyEditSeed = {
+  session: ApplicationEditSession;
+  documents: MemberDocument[];
+};
+
+export default function ApplyForm({ edit }: { edit?: ApplyEditSeed } = {}) {
   const searchParams = useSearchParams();
   const { locale, setLocale } = useSyncedLocale();
   const [step, setStep] = useState<Step>("building");
@@ -552,11 +564,45 @@ export default function ApplyForm() {
   }, [preselectBuildingId]);
 
   useEffect(() => {
+    if (edit) return;
     loadBuildings();
-  }, [loadBuildings]);
+  }, [loadBuildings, edit]);
+
+  // Edit link: fill the form from the saved application instead of picking a unit.
+  useEffect(() => {
+    if (!edit) return;
+    const { application, building, unit } = edit.session;
+    if (!application.primary_member_id || !application.upload_token) return;
+    const inProgress = loadApplyProgress(unit.id);
+    // Same edit, reloaded page: keep what was typed on this device since.
+    const local =
+      inProgress?.draftSession?.applicationId === application.id ? inProgress : null;
+    setSelectedBuilding(building);
+    setSelectedUnit(unit);
+    setDraftSession({
+      applicationId: application.id,
+      memberId: application.primary_member_id,
+      uploadToken: application.upload_token,
+    });
+    setForm({
+      ...emptyForm,
+      ...((local?.form ?? applicationToFormFields(application)) as FormFields),
+    });
+    const contacts = local?.roommates ?? edit.session.roommates;
+    setRoommates(contacts.length ? contacts : [{ name: "", email: "" }]);
+    setIncludeGuarantor(local ? local.includeGuarantor : edit.session.guarantor !== null);
+    setGuarantor(
+      local?.guarantor ?? edit.session.guarantor ?? { name: "", email: "", phone: "" }
+    );
+    setIdKind(inferIdKindFromDocumentTypes(edit.documents.map((d) => d.document_type)));
+    setIdDocuments(edit.documents);
+    setIncomeDocuments(edit.documents);
+    setStep("contact");
+    setLoading(false);
+  }, [edit]);
 
   useEffect(() => {
-    if (!selectedBuilding) return;
+    if (edit || !selectedBuilding) return;
     setLoading(true);
     setUnits([]);
     fetchUnits(selectedBuilding.id)
@@ -565,7 +611,7 @@ export default function ApplyForm() {
         setError(formatClientFetchError(e, locale, t(locale, "error")))
       )
       .finally(() => setLoading(false));
-  }, [selectedBuilding, locale]);
+  }, [selectedBuilding, locale, edit]);
 
   useEffect(() => {
     if (didPreselectUnitRef.current) return;
@@ -784,7 +830,7 @@ export default function ApplyForm() {
   }, [buildings, restoreFromSaved, locale]);
 
   useEffect(() => {
-    if (loading || didAttemptDraftResume) return;
+    if (edit || loading || didAttemptDraftResume) return;
     if (step !== "building" || selectedUnit) return;
     if (preselectBuildingId || preselectUnitId) {
       didAttemptDraftResume = true;
@@ -803,6 +849,7 @@ export default function ApplyForm() {
       didAttemptDraftResume = true;
     });
   }, [
+    edit,
     loading,
     step,
     selectedUnit,
@@ -1242,12 +1289,14 @@ export default function ApplyForm() {
       await updateApplication(
         draftSession.applicationId,
         draftSession.uploadToken,
-        formPayload(
-          form,
-          roommates,
-          includeGuarantor || employmentRequiresGuarantor(form.employment_type)
-            ? guarantor
-            : null
+        clearEmptiedFields(
+          formPayload(
+            form,
+            roommates,
+            includeGuarantor || employmentRequiresGuarantor(form.employment_type)
+              ? guarantor
+              : null
+          )
         )
       );
       const app = await submitApplicationById(
@@ -1286,10 +1335,12 @@ export default function ApplyForm() {
       await updateApplication(
         session.applicationId,
         session.uploadToken,
-        formPayload(
-          formRef.current,
-          roommatesRef.current,
-          includeGuarantorRef.current ? guarantorRef.current : null
+        clearEmptiedFields(
+          formPayload(
+            formRef.current,
+            roommatesRef.current,
+            includeGuarantorRef.current ? guarantorRef.current : null
+          )
         )
       );
       const result = await fetchCreditConsent(
@@ -1315,10 +1366,12 @@ export default function ApplyForm() {
         await updateApplication(
           session.applicationId,
           session.uploadToken,
-          formPayload(
-            formRef.current,
-            roommatesRef.current,
-            includeGuarantorRef.current ? guarantorRef.current : null
+          clearEmptiedFields(
+            formPayload(
+              formRef.current,
+              roommatesRef.current,
+              includeGuarantorRef.current ? guarantorRef.current : null
+            )
           )
         );
         const result = await signCreditConsent(
@@ -1576,15 +1629,23 @@ export default function ApplyForm() {
         </section>
       )}
 
+      {edit && step !== "done" && (
+        <p className="mb-5 rounded border border-[#c9dcc9] bg-[#f6faf6] px-4 py-3 text-sm leading-relaxed text-[#1a3d22]">
+          {t(locale, "editApplicationBanner")}
+        </p>
+      )}
+
       {step === "contact" && (
         <section>
-          <button
-            type="button"
-            onClick={() => setStep("unit")}
-            className="mb-5 text-sm text-[#57534e] underline-offset-2 hover:underline"
-          >
-            ← {t(locale, "previousStep")}
-          </button>
+          {!edit && (
+            <button
+              type="button"
+              onClick={() => setStep("unit")}
+              className="mb-5 text-sm text-[#57534e] underline-offset-2 hover:underline"
+            >
+              ← {t(locale, "previousStep")}
+            </button>
+          )}
           <h2 className="mb-2 text-base font-medium text-[#292524]">
             {t(locale, "contactInfo")}
           </h2>
@@ -3104,6 +3165,9 @@ export default function ApplyForm() {
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-[#3d5a45]">
             {t(locale, "successBody")}
+          </p>
+          <p className="mt-3 text-sm leading-relaxed text-[#57534e]">
+            {t(locale, "successEditHint")}
           </p>
           <p className="mt-5 text-sm text-[#57534e]">
             {t(locale, "applicationId")}:{" "}

@@ -154,6 +154,22 @@ export const messages = {
     successTitle: "Application submitted",
     successBody:
       "Thank you. A confirmation email has been sent to you. We will contact you about next steps.",
+    successEditHint:
+      "Need to correct something? Use the link in your confirmation email to edit and resubmit, until our team starts reviewing your application.",
+    editApplicationTitle: "Edit my application",
+    editApplicationIntro:
+      "You can change your answers and documents, then submit again. Your application goes on hold until you resubmit it, so please finish all the steps.",
+    editApplicationInProgress:
+      "You started editing this application but have not resubmitted it yet. Continue and submit it so our team can review it.",
+    editApplicationProcessing:
+      "We are still processing your application. Please try again in a few minutes.",
+    editApplicationClosed:
+      "Our team has started reviewing this application, so it can no longer be edited online. Please contact us if something needs to be corrected.",
+    editApplicationInvalid: "This link is invalid or has expired.",
+    editApplicationButton: "Edit my application",
+    editApplicationCheckAgain: "Check again",
+    editApplicationBanner:
+      "You are editing a submitted application. Go through to the last step and submit again to send your changes.",
     applicationId: "Reference",
     uploadDocumentsTitle: "Upload your ID",
     uploadDocumentsHint:
@@ -531,6 +547,22 @@ export const messages = {
     successTitle: "Demande soumise",
     successBody:
       "Merci. Un courriel de confirmation vous a été envoyé. Nous vous contacterons pour la suite.",
+    successEditHint:
+      "Une correction à apporter? Utilisez le lien dans votre courriel de confirmation pour modifier votre demande et la soumettre de nouveau, tant que notre équipe n'a pas commencé à l'examiner.",
+    editApplicationTitle: "Modifier ma demande",
+    editApplicationIntro:
+      "Vous pouvez modifier vos réponses et vos documents, puis soumettre de nouveau. Votre demande est mise en attente jusqu'à ce que vous la soumettiez de nouveau; veuillez donc compléter toutes les étapes.",
+    editApplicationInProgress:
+      "Vous avez commencé à modifier cette demande, mais ne l'avez pas encore soumise de nouveau. Continuez et soumettez-la pour que notre équipe puisse l'examiner.",
+    editApplicationProcessing:
+      "Votre demande est encore en cours de traitement. Veuillez réessayer dans quelques minutes.",
+    editApplicationClosed:
+      "Notre équipe a commencé à examiner cette demande; elle ne peut donc plus être modifiée en ligne. Veuillez nous contacter si une correction est nécessaire.",
+    editApplicationInvalid: "Ce lien est invalide ou expiré.",
+    editApplicationButton: "Modifier ma demande",
+    editApplicationCheckAgain: "Vérifier de nouveau",
+    editApplicationBanner:
+      "Vous modifiez une demande déjà soumise. Allez jusqu'à la dernière étape et soumettez de nouveau pour envoyer vos changements.",
     applicationId: "Référence",
     uploadDocumentsTitle: "Téléverser votre pièce d'identité",
     uploadDocumentsHint:
