@@ -8,6 +8,8 @@ import {
   confirmationMissingEmails,
   confirmationSendBlocked,
   confirmationSignedProgress,
+  confirmationSignedByUpload,
+  confirmationHasPreviousUploadSend,
   confirmationSignerChipLabel,
   confirmationTenants,
   type RenewalConfirmationPrep,
@@ -209,4 +211,45 @@ describe("renewal confirmation refresh and cancellation", () => {
       )
     ).toBe(false);
   });
+});
+
+describe("confirmation signed by an uploaded copy", () => {
+  for (const status of ["cancelled", "sent"]) {
+    it(`shows every tenant as signed with a ${status} DocuSeal submission`, () => {
+      const base = prep();
+      const uploaded: RenewalConfirmationPrep = {
+        ...base,
+        confirmation_status: "signed",
+        signed_via: "upload",
+        docuseal: {
+          ...base.docuseal!,
+          status,
+          signed_via: "upload",
+          signed_count: 0,
+          signers: [
+            {
+              person_id: 11,
+              name: "Alex Martin",
+              email: "alex.martin@example.com",
+              status: "sent",
+              signed_at: null,
+              last_reminded_at: null,
+            },
+          ],
+        },
+      };
+      expect(confirmationSignedByUpload(uploaded)).toBe(true);
+      expect(confirmationTenants(uploaded).map((row) => [row.name, row.status])).toEqual([
+        ["Alex Martin", "signed"],
+        ["Sam Martin", "signed"],
+      ]);
+      expect(confirmationSignedProgress(uploaded)).toEqual({ signed: 2, total: 2 });
+      expect(confirmationLastSendCancelled(uploaded)).toBe(false);
+      expect(confirmationCanSend(uploaded)).toBe(false);
+      expect(confirmationCanRemind(uploaded)).toBe(false);
+      expect(confirmationCanCancel(uploaded)).toBe(false);
+      expect(confirmationAwaitingSignatures(uploaded)).toBe(false);
+      expect(confirmationHasPreviousUploadSend(uploaded)).toBe(status === "sent");
+    });
+  }
 });
