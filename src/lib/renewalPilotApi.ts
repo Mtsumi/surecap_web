@@ -1,6 +1,7 @@
 /** Renewals pilot API: raw JSON on success, envelope message on error. */
 
 import { clearAdminToken, getAdminToken } from "./adminAuth";
+import { openBlobInTab } from "./openBlobInTab";
 import { triggerBlobDownload } from "./adminDocuments";
 import { AdminNetworkError, isAdminNetworkError } from "./adminFetchError";
 import type {
@@ -192,10 +193,7 @@ export async function openRenewalFileInline(
   renewalId: number,
   fileId: number
 ): Promise<void> {
-  const blob = await fetchRenewalFileBlob(renewalId, fileId, "inline");
-  const url = URL.createObjectURL(blob);
-  window.open(url, "_blank", "noopener,noreferrer");
-  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  await openBlobInTab(() => fetchRenewalFileBlob(renewalId, fileId, "inline"));
 }
 
 export async function downloadRenewalFile(
