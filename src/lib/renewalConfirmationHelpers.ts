@@ -1,6 +1,10 @@
 /** Display helpers for DocuSeal renewal confirmation on the admin drawer. */
 
-import { confirmationStatusLabel, formatActivityDateTime } from "./renewalPilotHelpers";
+import {
+  confirmationStatusLabel,
+  formatActivityDateTime,
+  parseActivityTimestamp,
+} from "./renewalPilotHelpers";
 
 export type RenewalConfirmationPerson = {
   id: number;
@@ -216,4 +220,39 @@ export function confirmationAwaitingSignatures(prep: RenewalConfirmationPrep | n
   const submission = (prep.docuseal?.status ?? "").trim().toLowerCase();
   if (submission) return submission === "sent";
   return confirmation === "sent";
+}
+
+export function splitConfirmationFiles(prep: RenewalConfirmationPrep): {
+  current: RenewalConfirmationFile | null;
+  previous: RenewalConfirmationFile[];
+} {
+  const files = [...(prep.files ?? [])].sort((a, b) => b.id - a.id);
+  const uploadedId = confirmationSignedByUpload(prep)
+    ? prep.docuseal?.uploaded_file_id
+    : null;
+  const current = files.find((file) => file.id === uploadedId) ?? files[0] ?? null;
+  return {
+    current,
+    previous: files.filter((file) => file.id !== current?.id),
+  };
+}
+
+export function confirmationFileLabel(
+  file: RenewalConfirmationFile,
+  locale: "fr" | "en"
+): string {
+  const date = parseActivityTimestamp(file.uploaded_at);
+  if (!date) {
+    return (
+      file.original_filename?.trim() ||
+      (locale === "fr" ? "Confirmation signée" : "Signed confirmation")
+    );
+  }
+  const formatted = date.toLocaleDateString(locale === "fr" ? "fr-CA" : "en-CA", {
+    timeZone: "America/Toronto",
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+  return (locale === "fr" ? "Copie signée" : "Signed copy") + " · " + formatted;
 }

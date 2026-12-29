@@ -23,7 +23,10 @@ import {
   confirmationSignedProgress,
   confirmationSignedByUpload,
   confirmationSignerChipLabel,
+  confirmationFileLabel,
   confirmationTenants,
+  splitConfirmationFiles,
+  type RenewalConfirmationFile,
   type RenewalConfirmationPrep,
 } from "@/lib/renewalConfirmationHelpers";
 import { formatActivityDateTime } from "@/lib/renewalPilotHelpers";
@@ -47,7 +50,9 @@ const COPY = {
       "Cancel the previous DocuSeal send? The uploaded signed copy will be kept.",
     missingEmails: "These tenants have no email, so the form cannot be sent:",
     noTemplate: "No confirmation form is available for this building and language.",
-    signedFile: "Signed confirmation",
+    files: "Files",
+    currentFile: "Current copy",
+    previousFiles: "Previous copies ({count})",
     view: "View",
     preview: "Preview form",
     send: "Send confirmation with DocuSeal",
@@ -78,7 +83,9 @@ const COPY = {
       "Ces locataires n'ont pas de courriel, le formulaire ne peut pas être envoyé :",
     noTemplate:
       "Aucun formulaire de confirmation n'est disponible pour cet immeuble et cette langue.",
-    signedFile: "Confirmation signée",
+    files: "Fichiers",
+    currentFile: "Copie actuelle",
+    previousFiles: "Copies précédentes ({count})",
     view: "Voir",
     preview: "Aperçu du formulaire",
     send: "Envoyer la confirmation avec DocuSeal",
@@ -280,7 +287,9 @@ export function RenewalConfirmationSection({
   const showRemind = Boolean(isSuperAdmin && prep && confirmationCanRemind(prep));
   const showCancel = Boolean(isSuperAdmin && prep && confirmationCanCancel(prep));
   const showPreview = Boolean(isSuperAdmin && prep);
-  const files = prep?.files ?? [];
+  const { current: currentFile, previous: previousFiles } = prep
+    ? splitConfirmationFiles(prep)
+    : { current: null, previous: [] as RenewalConfirmationFile[] };
   const lastCancelled = prep ? confirmationLastSendCancelled(prep) : false;
   const signedUpload = prep ? confirmationSignedByUpload(prep) : false;
   const cancelOldDocuseal = Boolean(
@@ -303,6 +312,77 @@ export function RenewalConfirmationSection({
           : awaitingSignatures
             ? t.waiting
             : confirmationPlainStatus(prep.confirmation_status);
+
+  function renderFile(file: RenewalConfirmationFile, isCurrent: boolean) {
+    const label = confirmationFileLabel(file, locale);
+    const name = (file.original_filename || "").toLowerCase();
+    const image =
+      file.content_type?.toLowerCase().startsWith("image/") ||
+      (!file.content_type && /\.(jpe?g|png|gif|webp|heic|heif)$/.test(name));
+    return (
+      <div
+        className={
+          "flex items-center gap-3 rounded-md border border-[var(--ml-line)] px-3 py-3 text-sm " +
+          (isCurrent ? "bg-[#f7f6f2]" : "bg-white")
+        }
+      >
+        <span
+          aria-hidden="true"
+          className={
+            "flex h-9 w-9 shrink-0 items-center justify-center rounded-md " +
+            (isCurrent ? "bg-[#e4f3eb] text-[var(--ml-pine)]" : "bg-[#f4f3ef] text-slate-600")
+          }
+        >
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            {image ? (
+              <>
+                <rect x="3" y="3" width="18" height="18" rx="2" />
+                <circle cx="8.5" cy="8.5" r="1.5" />
+                <path d="m21 15-5-5L5 21" />
+              </>
+            ) : (
+              <>
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                <path d="M14 2v6h6M8 13h8M8 17h6" />
+              </>
+            )}
+          </svg>
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-semibold" title={file.original_filename || label}>
+            {label}
+          </span>
+          <span className="mt-0.5 block text-xs text-slate-600">
+            {isCurrent && previousFiles.length > 0 ? t.currentFile + " · " : ""}
+            {formatActivityDateTime(file.uploaded_at, locale) ?? "—"}
+          </span>
+        </span>
+        <button
+          type="button"
+          className={adminUi.link + " shrink-0 px-1 py-2"}
+          aria-label={t.view + ", " + label}
+          onClick={() => {
+            const requestedId = renewalId;
+            openRenewalFileInline(requestedId, file.id).catch((e) => {
+              if (loadedIdRef.current !== requestedId) return;
+              setError(e instanceof Error ? e.message : t.fileError);
+            });
+          }}
+        >
+          {t.view}
+        </button>
+      </div>
+    );
+  }
 
   return (
     <section className="mt-6">
@@ -400,37 +480,23 @@ export function RenewalConfirmationSection({
               </button>
             </div>
           ) : null}
-          {files.length ? (
-            <ul className="mt-3 space-y-2">
-              {files.map((file) => (
-                <li
-                  key={file.id}
-                  className="flex flex-wrap items-center justify-between gap-2 text-sm"
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate">
-                      {file.original_filename || t.signedFile}
-                    </span>
-                    <span className="block text-xs text-slate-600">
-                      {formatActivityDateTime(file.uploaded_at, locale) ?? "—"}
-                    </span>
-                  </span>
-                  <button
-                    type="button"
-                    className={adminUi.link}
-                    onClick={() => {
-                      const requestedId = renewalId;
-                      openRenewalFileInline(requestedId, file.id).catch((e) => {
-                        if (loadedIdRef.current !== requestedId) return;
-                        setError(e instanceof Error ? e.message : t.fileError);
-                      });
-                    }}
-                  >
-                    {t.view}
-                  </button>
-                </li>
-              ))}
-            </ul>
+          {currentFile ? (
+            <div className="mt-4 border-t border-[var(--ml-line)] pt-4">
+              <p className={adminUi.fieldLabel}>{t.files}</p>
+              <div className="mt-2">{renderFile(currentFile, true)}</div>
+              {previousFiles.length > 0 ? (
+                <details key={currentFile.id} className="group mt-2">
+                  <summary className="cursor-pointer rounded-md px-1 py-2 text-sm font-medium text-slate-600 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ml-pine)]">
+                    {t.previousFiles.replace("{count}", String(previousFiles.length))}
+                  </summary>
+                  <ul className="mt-2 space-y-2">
+                    {previousFiles.map((file) => (
+                      <li key={file.id}>{renderFile(file, false)}</li>
+                    ))}
+                  </ul>
+                </details>
+              ) : null}
+            </div>
           ) : null}
           {isSuperAdmin ? (
             <div className="mt-4 flex flex-wrap gap-2">

@@ -1,6 +1,7 @@
 /** Renewal confirmation API: raw JSON on success, envelope message on error. */
 
 import { clearAdminToken, getAdminToken } from "./adminAuth";
+import { openBlobInTab } from "./openBlobInTab";
 import { AdminNetworkError, isAdminNetworkError } from "./adminFetchError";
 import type {
   RenewalConfirmationPrep,
@@ -129,30 +130,29 @@ export function cancelRenewalConfirmation(renewalId: number) {
 export async function openRenewalConfirmationPreview(
   renewalId: number
 ): Promise<void> {
-  let res: Response;
-  try {
-    res = await fetch(
-      `${API_URL}/admin/renewals/${renewalId}/confirmation/preview.pdf`,
-      { headers: fileHeaders() }
-    );
-  } catch (error) {
-    if (isAdminNetworkError(error)) throw new AdminNetworkError();
-    throw error;
-  }
+  await openBlobInTab(async () => {
+    let res: Response;
+    try {
+      res = await fetch(
+        `${API_URL}/admin/renewals/${renewalId}/confirmation/preview.pdf`,
+        { headers: fileHeaders() }
+      );
+    } catch (error) {
+      if (isAdminNetworkError(error)) throw new AdminNetworkError();
+      throw error;
+    }
 
-  if (res.status === 401) {
-    redirectIfUnauthorized(401);
-    throw new Error("Session expired");
-  }
+    if (res.status === 401) {
+      redirectIfUnauthorized(401);
+      throw new Error("Session expired");
+    }
 
-  if (!res.ok) {
-    throw new Error(await readErrorMessage(res, "Preview failed"));
-  }
+    if (!res.ok) {
+      throw new Error(await readErrorMessage(res, "Preview failed"));
+    }
 
-  const buffer = await res.arrayBuffer();
-  if (buffer.byteLength === 0) throw new Error("Empty file");
-  const blob = new Blob([buffer], { type: "application/pdf" });
-  const url = URL.createObjectURL(blob);
-  window.open(url, "_blank", "noopener,noreferrer");
-  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    const buffer = await res.arrayBuffer();
+    if (buffer.byteLength === 0) throw new Error("Empty file");
+    return new Blob([buffer], { type: "application/pdf" });
+  });
 }
