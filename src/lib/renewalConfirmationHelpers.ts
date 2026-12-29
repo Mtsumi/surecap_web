@@ -28,6 +28,8 @@ export type RenewalDocusealSigner = {
 };
 
 export type RenewalDocusealState = {
+  signed_via?: "upload" | "docuseal" | null;
+  uploaded_file_id?: number | null;
   available: boolean;
   submission_id: number | null;
   status: string | null;
@@ -42,6 +44,7 @@ export type RenewalDocusealState = {
 
 export type RenewalConfirmationPrep = {
   renewal_id: number;
+  signed_via?: "upload" | "docuseal" | null;
   confirmation_status: string | null;
   template_path: string | null;
   signers: RenewalConfirmationPerson[];
@@ -62,9 +65,40 @@ export function isRenewalTenant(person: { role?: string | null }): boolean {
   return (person.role ?? "tenant") === "tenant";
 }
 
+export function confirmationSignedByUpload(prep: RenewalConfirmationPrep): boolean {
+  return prep.docuseal?.signed_via === "upload" || prep.signed_via === "upload";
+}
+
+export function confirmationHasPreviousUploadSend(prep: RenewalConfirmationPrep): boolean {
+  const submission = (prep.docuseal?.status ?? "").trim().toLowerCase();
+  return (
+    confirmationSignedByUpload(prep) &&
+    (submission === "sent" || submission === "pending")
+  );
+}
+
 export function confirmationTenants(
   prep: RenewalConfirmationPrep
 ): ConfirmationTenantRow[] {
+  if (confirmationSignedByUpload(prep)) {
+    const people = (prep.signers ?? []).filter(isRenewalTenant);
+    if (people.length) {
+      return people.map((person) => ({
+        key: `person-${person.id}`,
+        name: person.name?.trim() || "—",
+        email: person.email,
+        status: "signed",
+        signed_at: null,
+      }));
+    }
+    return (prep.docuseal?.signers ?? []).map((signer) => ({
+      key: `person-${signer.person_id}`,
+      name: signer.name?.trim() || "—",
+      email: signer.email,
+      status: "signed",
+      signed_at: null,
+    }));
+  }
   const remote = prep.docuseal?.signers ?? [];
   const submission = (prep.docuseal?.status ?? "").trim().toLowerCase();
   if (remote.length && submission !== "cancelled") {
@@ -91,6 +125,10 @@ export function confirmationSignedProgress(prep: RenewalConfirmationPrep): {
   signed: number;
   total: number;
 } {
+  if (confirmationSignedByUpload(prep)) {
+    const total = confirmationTenants(prep).length;
+    return { signed: total, total };
+  }
   const tenants = confirmationTenants(prep);
   const submission = (prep.docuseal?.status ?? "").trim().toLowerCase();
   const total = prep.docuseal?.signer_count ?? tenants.length;

@@ -14,12 +14,14 @@ import {
   confirmationAwaitingSignatures,
   confirmationCanCancel,
   confirmationCanRemind,
+  confirmationHasPreviousUploadSend,
   confirmationCanSend,
   confirmationLastSendCancelled,
   confirmationMissingEmails,
   confirmationPlainStatus,
   confirmationSendBlocked,
   confirmationSignedProgress,
+  confirmationSignedByUpload,
   confirmationSignerChipLabel,
   confirmationTenants,
   type RenewalConfirmationPrep,
@@ -38,6 +40,11 @@ const COPY = {
     lastCancelledReadOnly: "Last send cancelled",
     waiting: "Waiting for signatures",
     signedAll: "Signed by all tenants",
+    signedUpload: "Signed copy uploaded",
+    oldDocuseal: "The previous DocuSeal send is still open.",
+    cancelOldDocuseal: "Cancel previous DocuSeal send",
+    cancelOldDocusealConfirm:
+      "Cancel the previous DocuSeal send? The uploaded signed copy will be kept.",
     missingEmails: "These tenants have no email, so the form cannot be sent:",
     noTemplate: "No confirmation form is available for this building and language.",
     signedFile: "Signed confirmation",
@@ -62,6 +69,11 @@ const COPY = {
     lastCancelledReadOnly: "Dernier envoi annulé",
     waiting: "En attente des signatures",
     signedAll: "Signée par tous les locataires",
+    signedUpload: "Copie signée téléversée",
+    oldDocuseal: "L'envoi DocuSeal précédent est encore ouvert.",
+    cancelOldDocuseal: "Annuler l'envoi DocuSeal précédent",
+    cancelOldDocusealConfirm:
+      "Annuler l'envoi DocuSeal précédent ? La copie signée téléversée sera conservée.",
     missingEmails:
       "Ces locataires n'ont pas de courriel, le formulaire ne peut pas être envoyé :",
     noTemplate:
@@ -270,21 +282,27 @@ export function RenewalConfirmationSection({
   const showPreview = Boolean(isSuperAdmin && prep);
   const files = prep?.files ?? [];
   const lastCancelled = prep ? confirmationLastSendCancelled(prep) : false;
+  const signedUpload = prep ? confirmationSignedByUpload(prep) : false;
+  const cancelOldDocuseal = Boolean(
+    isSuperAdmin && prep && confirmationHasPreviousUploadSend(prep)
+  );
   const fullySigned = Boolean(
     prep &&
       (prep.confirmation_status === "signed" || prep.docuseal?.status === "completed")
   );
   const statusText = !prep
     ? ""
-    : lastCancelled
-      ? isSuperAdmin && confirmationCanSend(prep)
-        ? t.lastCancelled
-        : t.lastCancelledReadOnly
-      : fullySigned
-        ? t.signedAll
-        : awaitingSignatures
-          ? t.waiting
-          : confirmationPlainStatus(prep.confirmation_status);
+    : signedUpload
+      ? t.signedUpload
+      : lastCancelled
+        ? isSuperAdmin && confirmationCanSend(prep)
+          ? t.lastCancelled
+          : t.lastCancelledReadOnly
+        : fullySigned
+          ? t.signedAll
+          : awaitingSignatures
+            ? t.waiting
+            : confirmationPlainStatus(prep.confirmation_status);
 
   return (
     <section className="mt-6">
@@ -303,7 +321,7 @@ export function RenewalConfirmationSection({
                 <p className={adminUi.fieldLabel}>{t.status}</p>
                 <p className="mt-2 text-sm font-semibold">{statusText}</p>
               </div>
-              {!lastCancelled ? (
+              {!lastCancelled && !signedUpload ? (
                 <p
                   className={
                     "inline-flex shrink-0 items-center rounded-md border px-2.5 py-1 text-sm font-bold " +
@@ -356,15 +374,31 @@ export function RenewalConfirmationSection({
               </ul>
             ) : null}
           </div>
-          {missing.length ? (
+          {missing.length && !signedUpload ? (
             <p role="status" className={`${adminUi.alertWarn} mt-3`}>
               {t.missingEmails} {missing.join(", ")}
             </p>
           ) : null}
-          {prep.docuseal && !prep.docuseal.template_available ? (
+          {prep.docuseal && !prep.docuseal.template_available && !signedUpload ? (
             <p role="status" className={`${adminUi.alertWarn} mt-3`}>
               {t.noTemplate}
             </p>
+          ) : null}
+          {cancelOldDocuseal ? (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-md border border-[var(--ml-line)] bg-[#f7f6f2] px-3 py-2.5 text-sm">
+              <p>{t.oldDocuseal}</p>
+              <button
+                type="button"
+                className={adminUi.btnSecondary}
+                disabled={busy}
+                onClick={() => {
+                  if (!window.confirm(t.cancelOldDocusealConfirm)) return;
+                  void runAction(() => cancelRenewalConfirmation(renewalId));
+                }}
+              >
+                {t.cancelOldDocuseal}
+              </button>
+            </div>
           ) : null}
           {files.length ? (
             <ul className="mt-3 space-y-2">
