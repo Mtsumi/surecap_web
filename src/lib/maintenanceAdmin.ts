@@ -155,6 +155,7 @@ export function canAccessRenewalVisits(
 export function isRenewalVisitsPath(pathname: string): boolean {
   return (
     pathname.startsWith("/admin/renewals/availability") ||
+    pathname.startsWith("/admin/renewals/hours") ||
     pathname.startsWith("/admin/renewals/invites")
   );
 }

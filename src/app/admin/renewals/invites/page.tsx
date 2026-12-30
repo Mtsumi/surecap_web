@@ -14,6 +14,7 @@ import {
   canAccessRenewalVisits,
 } from "@/lib/maintenanceAdmin";
 import {
+  getBookingInvite,
   previewBookingInvites,
   sendBookingInvites,
   type BookingInvitePreview,
@@ -21,13 +22,16 @@ import {
 } from "@/lib/renewalBookingApi";
 import {
   formatInviteSendSummary,
+  inviteResultCopyUrl,
   inviteSendRowLabel,
   joinList,
   skipReasonLabel,
 } from "@/lib/renewalVisitHelpers";
 import { VisitAdminTabs } from "../VisitAdminTabs";
+import { useAdminLocaleContext } from "../../AdminLocaleContext";
 
 export default function RenewalInvitesPage() {
+  const { locale } = useAdminLocaleContext();
   const [me, setMe] = useState<AdminUser | null>(null);
   const [buildings, setBuildings] = useState<BuildingAdmin[]>([]);
   const [buildingId, setBuildingId] = useState<number | "">("");
@@ -39,6 +43,7 @@ export default function RenewalInvitesPage() {
   const [previewing, setPreviewing] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -111,6 +116,24 @@ export default function RenewalInvitesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [buildingId]);
 
+  const copyInviteLink = async (renewalId: number, url: string | null) => {
+    try {
+      let nextUrl = url;
+      if (!nextUrl) {
+        const invite = await getBookingInvite(renewalId);
+        nextUrl = invite.url;
+      }
+      if (!nextUrl) return;
+      await navigator.clipboard.writeText(nextUrl);
+      setCopiedId(renewalId);
+      window.setTimeout(() => {
+        setCopiedId((current) => (current === renewalId ? null : current));
+      }, 2000);
+    } catch {
+      setCopiedId(null);
+    }
+  };
+
   const sendSelected = async () => {
     if (selectedIds.length === 0) return;
     setSending(true);
@@ -131,7 +154,9 @@ export default function RenewalInvitesPage() {
   if (me && !canAccessRenewalVisits(me)) {
     return (
       <div>
-        <h1 className={adminUi.pageTitle}>Booking invites</h1>
+        <h1 className={adminUi.pageTitle}>
+          {locale === "fr" ? "Planification" : "Scheduling"}
+        </h1>
         <p className={`${adminUi.alertError} mt-4`}>
           You do not have access to booking invites.
         </p>
@@ -141,7 +166,9 @@ export default function RenewalInvitesPage() {
 
   return (
     <div>
-      <h1 className={adminUi.pageTitle}>Booking invites</h1>
+      <h1 className={adminUi.pageTitle}>
+        {locale === "fr" ? "Planification" : "Scheduling"}
+      </h1>
       <p className={adminUi.pageSubtitle}>
         Preview eligible renewals, then send tenants a link to pick a visit time.
       </p>
@@ -236,7 +263,33 @@ export default function RenewalInvitesPage() {
                           <td>{row.language || "—"}</td>
                           <td>{row.channel || "—"}</td>
                           {result ? (
-                            <td>{sendResult ? inviteSendRowLabel(sendResult) : "—"}</td>
+                            <td>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span>
+                                  {sendResult ? inviteSendRowLabel(sendResult) : "—"}
+                                </span>
+                                {sendResult && inviteResultCopyUrl(sendResult) ? (
+                                  <button
+                                    type="button"
+                                    className={adminUi.btnGhost}
+                                    onClick={() =>
+                                      void copyInviteLink(
+                                        row.renewal_id,
+                                        inviteResultCopyUrl(sendResult)
+                                      )
+                                    }
+                                  >
+                                    {copiedId === row.renewal_id
+                                      ? locale === "fr"
+                                        ? "Lien copié"
+                                        : "Link copied"
+                                      : locale === "fr"
+                                        ? "Copier le lien"
+                                        : "Copy link"}
+                                  </button>
+                                ) : null}
+                              </div>
+                            </td>
                           ) : null}
                         </tr>
                       );
@@ -247,11 +300,34 @@ export default function RenewalInvitesPage() {
             )}
             {result ? (
               <ul className={`${adminUi.list} mt-3`}>
-                {result.results.map((row) => (
-                  <li key={row.renewal_id}>
-                    Renewal {row.renewal_id}: {inviteSendRowLabel(row)}
-                  </li>
-                ))}
+                {result.results.map((row) => {
+                  const copyUrl = inviteResultCopyUrl(row);
+                  return (
+                    <li
+                      key={row.renewal_id}
+                      className="flex flex-wrap items-center justify-between gap-2"
+                    >
+                      <span>
+                        Renewal {row.renewal_id}: {inviteSendRowLabel(row)}
+                      </span>
+                      {row.ok ? (
+                        <button
+                          type="button"
+                          className={adminUi.btnGhost}
+                          onClick={() => void copyInviteLink(row.renewal_id, copyUrl)}
+                        >
+                          {copiedId === row.renewal_id
+                            ? locale === "fr"
+                              ? "Lien copié"
+                              : "Link copied"
+                            : locale === "fr"
+                              ? "Copier le lien"
+                              : "Copy link"}
+                        </button>
+                      ) : null}
+                    </li>
+                  );
+                })}
               </ul>
             ) : null}
           </section>

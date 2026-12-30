@@ -14,6 +14,21 @@ export const WEEKDAY_LABELS = [
   "Sunday",
 ] as const;
 
+export const WEEKDAY_LABELS_FR = [
+  "Lundi",
+  "Mardi",
+  "Mercredi",
+  "Jeudi",
+  "Vendredi",
+  "Samedi",
+  "Dimanche",
+] as const;
+
+export type WeeklyWindowDraft = {
+  start_time: string;
+  end_time: string;
+};
+
 const SKIP_REASONS = new Set([
   "excluded",
   "status is not AD",
@@ -35,6 +50,7 @@ export type InviteSendResultLike = {
   reason?: string | null;
   email_result?: string | null;
   sms_result?: string | null;
+  url?: string | null;
 };
 
 function parseInstant(value: string): Date | null {
@@ -131,6 +147,75 @@ export function formatDayChip(
   };
 }
 
+/** Staff preview heading: weekday plus calendar date, e.g. Wednesday, December 30. */
+export function formatPreviewDay(dayKey: string, locale: "fr" | "en"): string {
+  const [year, month, day] = dayKey.split("-").map(Number);
+  if (!year || !month || !day) return dayKey;
+  const utcNoon = new Date(Date.UTC(year, month - 1, day, 12));
+  return utcNoon.toLocaleDateString(locale === "fr" ? "fr-CA" : "en-CA", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+export function weekdayLabel(weekday: number, locale: "fr" | "en"): string {
+  const labels = locale === "fr" ? WEEKDAY_LABELS_FR : WEEKDAY_LABELS;
+  return labels[weekday] ?? String(weekday);
+}
+
+function minutesOf(hhmm: string): number | null {
+  const match = /^(\d{1,2}):(\d{2})/.exec(hhmm.trim());
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (hours > 23 || minutes > 59) return null;
+  return hours * 60 + minutes;
+}
+
+/** Client-side weekly hours check. Adjacent windows that touch are allowed. */
+export function weeklyHoursSaveError(
+  windowsByDay: WeeklyWindowDraft[][],
+  locale: "fr" | "en" = "en"
+): string | null {
+  const fr = locale === "fr";
+  for (const day of windowsByDay) {
+    const parsed: { start: number; end: number }[] = [];
+    for (const window of day) {
+      const start = minutesOf(window.start_time);
+      const end = minutesOf(window.end_time);
+      if (start == null || end == null) {
+        return fr
+          ? "Entrez une heure de début et de fin valides."
+          : "Enter a valid start and end time.";
+      }
+      if (end <= start) {
+        return fr
+          ? "L’heure de fin doit être après l’heure de début."
+          : "End time must be after start time.";
+      }
+      parsed.push({ start, end });
+    }
+    parsed.sort((a, b) => a.start - b.start || a.end - b.end);
+    for (let index = 1; index < parsed.length; index += 1) {
+      const prev = parsed[index - 1];
+      const current = parsed[index];
+      if (current.start === prev.start && current.end === prev.end) {
+        return fr
+          ? "Les mêmes heures sont inscrites deux fois le même jour."
+          : "The same hours are listed twice on one day.";
+      }
+      if (current.start < prev.end) {
+        return fr
+          ? "Les plages d’un même jour ne peuvent pas se chevaucher."
+          : "Hours on the same day cannot overlap.";
+      }
+    }
+  }
+  return null;
+}
+
 export function formatInviteSendSummary(sent: number, failed: number): string {
   return `Sent ${sent}, ${failed} failed`;
 }
@@ -174,4 +259,12 @@ export function inviteSendRowLabel(result: InviteSendResultLike): string {
 
 export function isInviteSkipReason(reason: string | null | undefined): boolean {
   return Boolean(reason && SKIP_REASONS.has(reason));
+}
+
+export function inviteResultCopyUrl(
+  result: InviteSendResultLike | null | undefined
+): string | null {
+  if (!result?.ok) return null;
+  const url = (result.url ?? "").trim();
+  return url || null;
 }

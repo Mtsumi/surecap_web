@@ -67,6 +67,15 @@ export type BookingInviteSendResult = {
   email_result?: string;
   sms_result?: string;
   channel?: string;
+  url?: string;
+};
+
+export type BookingInviteLink = {
+  url: string;
+  sms_body: string;
+  phones: string[];
+  language?: string;
+  invite_status?: string;
 };
 
 export type BookingInviteSendResponse = {
@@ -196,6 +205,69 @@ export function getAvailabilitySlots(janitorId?: number | null) {
   );
 }
 
+export type ScheduleEventType =
+  | "availability"
+  | "renewal_visit"
+  | "maintenance_visit"
+  | "day_off"
+  | "inspection";
+
+export type ScheduleEvent = {
+  type: ScheduleEventType | string;
+  starts_at: string;
+  ends_at: string;
+  title: string;
+  building_name?: string | null;
+  unit_number?: string | null;
+  renewal_id?: number;
+  ticket_id?: number;
+  visit_id?: number;
+  source?: string;
+};
+
+export type ScheduleFeed = {
+  janitor_id: number;
+  events: ScheduleEvent[];
+};
+
+export function getRenewalSchedule(
+  start: string,
+  end: string,
+  janitorId?: number | null
+) {
+  const params = new URLSearchParams({ start, end });
+  if (janitorId != null) params.set("janitor_id", String(janitorId));
+  return bookingFetch<ScheduleFeed>(`/admin/renewals/schedule?${params.toString()}`);
+}
+
+export function bulkAvailabilityOverrides(body: {
+  janitor_id?: number;
+  dates: string[];
+  windows: { start_time: string; end_time: string }[];
+  day_off: boolean;
+}) {
+  return bookingFetch<{
+    janitor_id: number;
+    dates: string[];
+    overrides: DateOverride[];
+  }>("/admin/renewals/availability/overrides/bulk", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export function clearAvailabilityOverridesForDate(
+  date: string,
+  janitorId?: number | null
+) {
+  const params = new URLSearchParams({ date });
+  if (janitorId != null) params.set("janitor_id", String(janitorId));
+  return bookingFetch<{ janitor_id: number; date: string; deleted: number }>(
+    `/admin/renewals/availability/overrides?${params.toString()}`,
+    { method: "DELETE" }
+  );
+}
+
 export function previewBookingInvites(buildingId: number) {
   return bookingFetch<BookingInvitePreview>(
     `/admin/renewals/booking-invites/preview?building_id=${buildingId}`
@@ -209,5 +281,11 @@ export function sendBookingInvites(renewalIds: number[]) {
       method: "POST",
       body: JSON.stringify({ renewal_ids: renewalIds }),
     }
+  );
+}
+
+export function getBookingInvite(renewalId: number) {
+  return bookingFetch<BookingInviteLink>(
+    `/admin/renewals/${renewalId}/booking-invite`
   );
 }
