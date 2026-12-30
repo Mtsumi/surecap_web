@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { getAdminToken } from "@/lib/adminAuth";
 import { adminPhoneHref, formatAdminPhone } from "@/lib/adminPhone";
 import { adminUi } from "@/lib/adminUi";
@@ -225,9 +226,17 @@ export default function RenewalsPage() {
             Renewal tracking across buildings
           </p>
         </div>
-        <p className="text-sm text-slate-600">
-          {visible.length} of {rows.length}
-        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link href="/admin/renewals/availability" className={adminUi.link}>
+            Scheduling
+          </Link>
+          <Link href="/admin/renewals/invites" className={adminUi.link}>
+            Booking invites
+          </Link>
+          <p className="text-sm text-slate-600">
+            {visible.length} of {rows.length}
+          </p>
+        </div>
       </header>
       <section
         className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"

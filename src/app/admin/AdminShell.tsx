@@ -9,9 +9,11 @@ import { adminLoginHref } from "@/lib/adminLoginRedirect";
 import {
   canAccessApplications,
   canAccessMaintenance,
+  canAccessRenewalVisits,
   canAccessTenantDirectory,
   isApplicationsPlusMaintenanceNav,
   isMaintenanceOnlyUser,
+  isRenewalVisitsPath,
   maintenanceRoleLabel,
 } from "@/lib/maintenanceAdmin";
 import { useAdminLocaleContext } from "./AdminLocaleContext";
@@ -147,7 +149,8 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         pathname.startsWith("/admin/maintenance") ||
         pathname.startsWith("/admin/notifications") ||
         pathname.startsWith("/admin/account") ||
-        pathname.startsWith("/admin/login");
+        pathname.startsWith("/admin/login") ||
+        (canAccessRenewalVisits(user) && isRenewalVisitsPath(pathname));
       if (!allowed) {
         router.replace("/admin/dashboard");
       }
@@ -209,6 +212,9 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
           ...(canAccessMaintenance(user)
             ? [{ href: "/admin/maintenance", label: t("navMaintenance") }]
             : []),
+          ...(canAccessRenewalVisits(user)
+            ? [{ href: "/admin/renewals/availability", label: t("navVisits") }]
+            : []),
           ...(canAccessTenantDirectory(user)
             ? [{ href: "/admin/tenants", label: t("navTenants") }]
             : []),
@@ -237,6 +243,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
             ? [
                 { href: "/admin/team", label: t("navTeam") },
                 { href: "/admin/renewals", label: "Lease renewals" },
+                { href: "/admin/renewals/availability", label: t("navVisits") },
                 { href: "/admin/insights", label: t("navRentalInsights") },
               ]
             : []),
@@ -250,7 +257,13 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   const showCollapsed = sidebarCollapsed && !mobileOpen;
 
   const navLinkClass = (href: string, external?: boolean) => {
-    const active = !external && pathname.startsWith(href);
+    const active =
+      !external &&
+      (href === "/admin/renewals"
+        ? pathname === "/admin/renewals"
+        : href === "/admin/renewals/availability"
+          ? isRenewalVisitsPath(pathname)
+          : pathname.startsWith(href));
     return [
       "rounded-lg text-sm transition-colors",
       showCollapsed ? "flex h-10 w-10 items-center justify-center" : "px-3 py-2.5",

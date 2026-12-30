@@ -117,7 +117,7 @@ export default function ParkingLeasePage({ token }: { token: string }) {
       {!lease && !invalid ? (alert ?? <p>{pt(locale, "loading")}</p>) : null}
 
       {lease?.status === "awaiting_signature" ? (
-        <form onSubmit={sign}>
+        <>
           <dl className="space-y-2 text-sm">
             {[
               [pt(locale, "landlord"), lease.landlord_name],
@@ -157,25 +157,39 @@ export default function ParkingLeasePage({ token }: { token: string }) {
               ))}
             </ul>
           </Section>
-          <Section title={pt(locale, "sign")}>
-            <label className="flex items-start gap-3">
-              <input
-                type="checkbox"
-                required
-                className="mt-1 h-5 w-5 shrink-0"
-                checked={agreed}
-                onChange={(e) => setAgreed(e.target.checked)}
-              />
-              {pt(locale, "agree")}
-            </label>
-            {pad(lease.renter_name, firstPad)}
-            {lease.renter2_name ? pad(lease.renter2_name, secondPad) : null}
-          </Section>
-          {alert}
-          <button type="submit" disabled={busy} className={`mt-6 ${primaryButton}`}>
-            {pt(locale, busy ? "sending" : "signButton")}
-          </button>
-        </form>
+          {lease.signing_method === "docuseal" ? (
+            <div
+              role="status"
+              className="mt-8 rounded border border-[#e7e0d5] bg-[#faf8f4] px-4 py-4"
+            >
+              <p className="text-sm font-semibold text-[#292524]">{pt(locale, "docusealTitle")}</p>
+              <p className="mt-2 text-sm leading-relaxed text-[#44403c]">
+                {pt(locale, "docusealBody")}
+              </p>
+            </div>
+          ) : (
+            <form onSubmit={sign}>
+              <Section title={pt(locale, "sign")}>
+                <label className="flex items-start gap-3">
+                  <input
+                    type="checkbox"
+                    required
+                    className="mt-1 h-5 w-5 shrink-0"
+                    checked={agreed}
+                    onChange={(e) => setAgreed(e.target.checked)}
+                  />
+                  {pt(locale, "agree")}
+                </label>
+                {pad(lease.renter_name, firstPad)}
+                {lease.renter2_name ? pad(lease.renter2_name, secondPad) : null}
+              </Section>
+              {alert}
+              <button type="submit" disabled={busy} className={`mt-6 ${primaryButton}`}>
+                {pt(locale, busy ? "sending" : "signButton")}
+              </button>
+            </form>
+          )}
+        </>
       ) : null}
 
       {lease?.status === "awaiting_payment" ? (
