@@ -282,6 +282,115 @@ body {
   .admin-sidebar-toggle:hover {
     @apply bg-[#243444] text-white;
   }
+
+  .schedule-cal {
+    @apply overflow-hidden rounded-xl border bg-[var(--ml-card)];
+    border-color: var(--ml-line);
+    user-select: none;
+  }
+
+  .schedule-cal-weekdays,
+  .schedule-cal-month {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+
+  .schedule-cal-weekdays {
+    @apply border-b text-center text-[10px] font-semibold uppercase tracking-[0.12em];
+    border-color: var(--ml-line);
+    color: var(--ml-steel);
+    background-color: var(--ml-paper);
+  }
+
+  .schedule-cal-weekdays span {
+    @apply px-1 py-2;
+  }
+
+  .schedule-cal-day {
+    @apply min-h-[7.5rem] border-b border-r p-1.5 text-left;
+    border-color: var(--ml-line);
+    background-color: var(--ml-card);
+  }
+
+  .schedule-cal-day:nth-child(7n) {
+    border-right-width: 0;
+  }
+
+  .schedule-cal-day-muted {
+    background-color: var(--ml-paper);
+    color: var(--ml-steel);
+  }
+
+  .schedule-cal-day-today .schedule-cal-daynum {
+    @apply inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold text-white;
+    background-color: var(--ml-ink);
+  }
+
+  .schedule-cal-day-selected {
+    background-color: #eef3f8;
+    box-shadow: inset 0 0 0 2px var(--ml-ink);
+  }
+
+  .schedule-cal-daynum {
+    @apply text-xs font-semibold;
+  }
+
+  .schedule-event {
+    @apply mb-1 block w-full truncate rounded border px-1.5 py-0.5 text-left text-[11px] leading-4;
+  }
+
+  .schedule-legend {
+    @apply flex flex-wrap gap-3 text-xs;
+    color: var(--ml-steel);
+  }
+
+  .schedule-legend span {
+    @apply inline-flex items-center gap-1.5;
+  }
+
+  .schedule-legend i {
+    @apply inline-block h-2.5 w-2.5 rounded-sm border;
+  }
+
+  .schedule-week {
+    display: grid;
+    grid-template-columns: 3.5rem repeat(7, minmax(0, 1fr));
+  }
+
+  .schedule-week-head {
+    @apply border-b border-r px-1 py-2 text-center text-xs font-semibold;
+    border-color: var(--ml-line);
+    background-color: var(--ml-paper);
+  }
+
+  .schedule-week-hours {
+    @apply relative border-r;
+    border-color: var(--ml-line);
+    height: 39rem;
+  }
+
+  .schedule-week-hour {
+    @apply absolute left-0 right-0 -translate-y-1/2 px-1 text-right text-[10px];
+    color: var(--ml-steel);
+  }
+
+  .schedule-week-col {
+    @apply relative border-r;
+    border-color: var(--ml-line);
+    height: 39rem;
+    background-image: linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent calc(100% / 13 - 1px),
+      var(--ml-line) calc(100% / 13 - 1px),
+      var(--ml-line) calc(100% / 13)
+    );
+    background-size: 100% calc(100% / 13);
+  }
+
+  .schedule-week-event {
+    @apply absolute left-0.5 right-0.5 overflow-hidden rounded border px-1 py-0.5 text-left text-[11px] leading-4;
+  }
 }
 
 /* react-phone-number-input — match apply form inputs */

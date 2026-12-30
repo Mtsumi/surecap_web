@@ -154,7 +154,9 @@ export default function RenewalInvitesPage() {
   if (me && !canAccessRenewalVisits(me)) {
     return (
       <div>
-        <h1 className={adminUi.pageTitle}>Booking invites</h1>
+        <h1 className={adminUi.pageTitle}>
+          {locale === "fr" ? "Planification" : "Scheduling"}
+        </h1>
         <p className={`${adminUi.alertError} mt-4`}>
           You do not have access to booking invites.
         </p>
@@ -164,7 +166,9 @@ export default function RenewalInvitesPage() {
 
   return (
     <div>
-      <h1 className={adminUi.pageTitle}>Booking invites</h1>
+      <h1 className={adminUi.pageTitle}>
+        {locale === "fr" ? "Planification" : "Scheduling"}
+      </h1>
       <p className={adminUi.pageSubtitle}>
         Preview eligible renewals, then send tenants a link to pick a visit time.
       </p>
