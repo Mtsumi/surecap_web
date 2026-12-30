@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   addCalendarDays,
   formatInviteSendSummary,
+  formatPreviewDay,
   groupSlotsByTorontoDay,
+  inviteResultCopyUrl,
   inviteSendRowLabel,
   nextTorontoDays,
   torontoDayKey,
+  weeklyHoursSaveError,
 } from "./renewalVisitHelpers";
 
 describe("torontoDayKey", () => {
@@ -52,6 +55,71 @@ describe("formatInviteSendSummary", () => {
   it("uses the sent/failed banner copy", () => {
     expect(formatInviteSendSummary(8, 2)).toBe("Sent 8, 2 failed");
     expect(formatInviteSendSummary(0, 0)).toBe("Sent 0, 0 failed");
+  });
+});
+
+describe("formatPreviewDay", () => {
+  it("shows a weekday and calendar date instead of an ISO key", () => {
+    expect(formatPreviewDay("2026-12-30", "en")).toBe("Wednesday, December 30");
+    expect(formatPreviewDay("2026-12-30", "fr")).toMatch(/mercredi/i);
+    expect(formatPreviewDay("2026-12-30", "fr")).toMatch(/30/);
+  });
+});
+
+describe("weeklyHoursSaveError", () => {
+  it("allows adjacent windows that touch at the boundary", () => {
+    expect(
+      weeklyHoursSaveError([
+        [
+          { start_time: "09:00", end_time: "12:00" },
+          { start_time: "12:00", end_time: "15:00" },
+        ],
+      ])
+    ).toBeNull();
+  });
+
+  it("blocks end before start, duplicates, and overlaps on the same day", () => {
+    expect(
+      weeklyHoursSaveError([[{ start_time: "12:00", end_time: "09:00" }]])
+    ).toBe("End time must be after start time.");
+    expect(
+      weeklyHoursSaveError([
+        [
+          { start_time: "09:00", end_time: "12:00" },
+          { start_time: "09:00", end_time: "12:00" },
+        ],
+      ])
+    ).toBe("The same hours are listed twice on one day.");
+    expect(
+      weeklyHoursSaveError([
+        [
+          { start_time: "09:00", end_time: "12:00" },
+          { start_time: "11:00", end_time: "13:00" },
+        ],
+      ])
+    ).toBe("Hours on the same day cannot overlap.");
+  });
+
+  it("does not treat the same hours on different days as a duplicate", () => {
+    expect(
+      weeklyHoursSaveError([
+        [{ start_time: "09:00", end_time: "12:00" }],
+        [{ start_time: "09:00", end_time: "12:00" }],
+      ])
+    ).toBeNull();
+  });
+});
+
+describe("inviteResultCopyUrl", () => {
+  it("returns the booking url only for a sent row", () => {
+    expect(
+      inviteResultCopyUrl({
+        ok: true,
+        url: "https://example.test/apply/renewal-visit/abc",
+      })
+    ).toBe("https://example.test/apply/renewal-visit/abc");
+    expect(inviteResultCopyUrl({ ok: false, url: "https://example.test/x" })).toBeNull();
+    expect(inviteResultCopyUrl({ ok: true })).toBeNull();
   });
 });
 

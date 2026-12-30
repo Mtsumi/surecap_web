@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useAdminLocaleContext } from "../../AdminLocaleContext";
 import { adminMe, listAdminUsers, type AdminUser } from "@/lib/adminApi";
 import { adminUi } from "@/lib/adminUi";
-import { formatAdminFetchError } from "@/lib/adminFetchError";
+import { formatAdminFetchError, isAdminNetworkError } from "@/lib/adminFetchError";
 import { canAccessRenewalVisits } from "@/lib/maintenanceAdmin";
 import {
   addAvailabilityOverride,
@@ -19,10 +20,12 @@ import { listRenewalVisitSettings } from "@/lib/renewalPilotApi";
 import { showsRenewalVisitsSwitch } from "@/lib/renewalPilotHelpers";
 import {
   VISIT_SLOT_MINUTES,
-  WEEKDAY_LABELS,
+  formatPreviewDay,
   formatTorontoTime,
   groupSlotsByTorontoDay,
   nextTorontoDays,
+  weekdayLabel,
+  weeklyHoursSaveError,
 } from "@/lib/renewalVisitHelpers";
 import { teamMemberDisplayName } from "../../team/teamHelpers";
 import { VisitAdminTabs } from "../VisitAdminTabs";
@@ -45,7 +48,20 @@ function windowsFromApi(
   return next;
 }
 
+function saveFailureText(
+  error: unknown,
+  locale: "fr" | "en",
+  fallback: string
+): string {
+  if (error instanceof Error && error.message.trim() && !isAdminNetworkError(error)) {
+    const raw = error.message.trim();
+    if (raw !== "Session expired") return raw.replace(/\u2014/g, "-").replace(/—/g, "-");
+  }
+  return formatAdminFetchError(error, locale, fallback);
+}
+
 export default function RenewalAvailabilityPage() {
+  const { locale } = useAdminLocaleContext();
   const [me, setMe] = useState<AdminUser | null>(null);
   const [janitors, setJanitors] = useState<AdminUser[]>([]);
   const [janitorId, setJanitorId] = useState<number | null>(null);
@@ -60,6 +76,7 @@ export default function RenewalAvailabilityPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [hoursError, setHoursError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
   const isSuper = Boolean(me?.is_super_admin);
@@ -127,6 +144,10 @@ export default function RenewalAvailabilityPage() {
 
   const days = useMemo(() => nextTorontoDays(14), []);
   const grouped = useMemo(() => groupSlotsByTorontoDay(slots), [slots]);
+  const hoursValidationError = useMemo(
+    () => weeklyHoursSaveError(windows, locale),
+    [windows, locale]
+  );
 
   const changeJanitor = async (nextId: number) => {
     setJanitorId(nextId);
@@ -157,11 +178,19 @@ export default function RenewalAvailabilityPage() {
       )
     );
     setSaved(false);
+    setHoursError(null);
   };
 
   const saveHours = async () => {
+    const validationError = weeklyHoursSaveError(windows, locale);
+    if (validationError) {
+      setHoursError(validationError);
+      setSaved(false);
+      return;
+    }
     setSaving(true);
     setError(null);
+    setHoursError(null);
     try {
       const payloadWindows = windows.flatMap((day, weekday) =>
         day.map((window) => ({
@@ -181,7 +210,15 @@ export default function RenewalAvailabilityPage() {
       setSlots(preview.slots);
       setSaved(true);
     } catch (e) {
-      setError(formatAdminFetchError(e, "en", "Unable to save weekly hours"));
+      setHoursError(
+        saveFailureText(
+          e,
+          locale,
+          locale === "fr"
+            ? "Impossible d’enregistrer les heures habituelles."
+            : "Unable to save weekly hours"
+        )
+      );
     } finally {
       setSaving(false);
     }
@@ -241,9 +278,13 @@ export default function RenewalAvailabilityPage() {
 
   return (
     <div>
-      <h1 className={adminUi.pageTitle}>Visit hours</h1>
+      <h1 className={adminUi.pageTitle}>
+        {locale === "fr" ? "Heures de visite" : "Visit hours"}
+      </h1>
       <p className={adminUi.pageSubtitle}>
-        Set weekly hours, block dates, and preview the next 14 days.
+        {locale === "fr"
+          ? "Réglez les heures habituelles, bloquez des dates et voyez les 14 prochains jours."
+          : "Set weekly hours, block dates, and preview the next 14 days."}
       </p>
       <div className="mt-5">
         <VisitAdminTabs />
@@ -280,7 +321,18 @@ export default function RenewalAvailabilityPage() {
         <div className="space-y-6">
           <section className={adminUi.cardPad}>
             <div className="flex flex-wrap items-end justify-between gap-3">
-              <h2 className={adminUi.sectionTitle}>Weekly hours</h2>
+              <div>
+                <h2 className={adminUi.sectionTitle}>
+                  {locale === "fr"
+                    ? "Vos heures habituelles, répétées chaque semaine"
+                    : "Your usual hours, repeats every week"}
+                </h2>
+                <p className="mt-1 text-sm text-[var(--ml-steel)]">
+                  {locale === "fr"
+                    ? "Les locataires peuvent réserver dans les 14 prochains jours. Pour changer un seul jour, ajoutez une exception de date."
+                    : "Tenants can book in the next 14 days. To change one day, add a date override."}
+                </p>
+              </div>
               <label className="block">
                 <span className={adminUi.fieldLabel}>Slot length</span>
                 <select
@@ -306,13 +358,13 @@ export default function RenewalAvailabilityPage() {
             </div>
 
             <div className="mt-4 space-y-3">
-              {WEEKDAY_LABELS.map((label, weekday) => (
+              {Array.from({ length: 7 }, (_, weekday) => (
                 <div
-                  key={label}
+                  key={weekday}
                   className="rounded-lg border border-[var(--ml-line)] px-3 py-3"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm font-semibold">{label}</p>
+                    <p className="text-sm font-semibold">{weekdayLabel(weekday, locale)}</p>
                     <button
                       type="button"
                       className={adminUi.btnGhost}
@@ -325,6 +377,7 @@ export default function RenewalAvailabilityPage() {
                           )
                         );
                         setSaved(false);
+                        setHoursError(null);
                       }}
                     >
                       Add window
@@ -365,6 +418,7 @@ export default function RenewalAvailabilityPage() {
                                 )
                               );
                               setSaved(false);
+                              setHoursError(null);
                             }}
                           >
                             Remove
@@ -377,10 +431,16 @@ export default function RenewalAvailabilityPage() {
               ))}
             </div>
 
+            {hoursError || hoursValidationError ? (
+              <p className={`${adminUi.alertError} mt-4`}>
+                {hoursError || hoursValidationError}
+              </p>
+            ) : null}
+
             <button
               type="button"
               className={`${adminUi.btnPrimary} mt-4`}
-              disabled={saving}
+              disabled={saving || Boolean(hoursValidationError)}
               onClick={() => void saveHours()}
             >
               {saving ? "Saving…" : "Save"}
@@ -477,7 +537,7 @@ export default function RenewalAvailabilityPage() {
                 const daySlots = grouped.get(day) ?? [];
                 return (
                   <div key={day}>
-                    <p className="text-sm font-semibold">{day}</p>
+                    <p className="text-sm font-semibold">{formatPreviewDay(day, locale)}</p>
                     {daySlots.length === 0 ? (
                       <p className="mt-1 text-sm text-[var(--ml-steel)]">No slots</p>
                     ) : (
@@ -491,7 +551,7 @@ export default function RenewalAvailabilityPage() {
                                 : "border-[#c8e6d4] bg-[#e4f3eb] text-[var(--ml-pine)]"
                             }`}
                           >
-                            {formatTorontoTime(slot.starts_at, "en")}
+                            {formatTorontoTime(slot.starts_at, locale)}
                             {slot.available
                               ? " · Free"
                               : ` · ${slot.tenant_name || "Booked"}${

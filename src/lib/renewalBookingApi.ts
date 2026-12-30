@@ -67,6 +67,15 @@ export type BookingInviteSendResult = {
   email_result?: string;
   sms_result?: string;
   channel?: string;
+  url?: string;
+};
+
+export type BookingInviteLink = {
+  url: string;
+  sms_body: string;
+  phones: string[];
+  language?: string;
+  invite_status?: string;
 };
 
 export type BookingInviteSendResponse = {
@@ -209,5 +218,11 @@ export function sendBookingInvites(renewalIds: number[]) {
       method: "POST",
       body: JSON.stringify({ renewal_ids: renewalIds }),
     }
+  );
+}
+
+export function getBookingInvite(renewalId: number) {
+  return bookingFetch<BookingInviteLink>(
+    `/admin/renewals/${renewalId}/booking-invite`
   );
 }
