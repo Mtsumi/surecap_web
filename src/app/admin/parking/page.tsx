@@ -36,7 +36,10 @@ const FR = {
   removeAsk: "Supprimer cette photo ?",
   spots: "Places",
   free: "Libre",
+  rented: "Louée",
+  pending: "En attente",
   outside: "Louée (hors application)",
+  outsideShort: "Hors app",
   release: "Libérer",
   releaseAsk: "Cette place est-elle libre ? Elle sera remise en location.",
   addRenter: "Ajouter le locataire",
@@ -100,7 +103,10 @@ const EN: typeof FR = {
   removeAsk: "Delete this photo?",
   spots: "Spots",
   free: "Free",
+  rented: "Rented",
+  pending: "Pending",
   outside: "Rented (outside the app)",
+  outsideShort: "Outside",
   release: "Release",
   releaseAsk: "Is this spot free? It will be listed for rent again.",
   addRenter: "Add the renter",
@@ -219,6 +225,7 @@ function Lot({
   run: Run;
 }) {
   const [renterSpot, setRenterSpot] = useState<number | null>(null);
+  const [openSpot, setOpenSpot] = useState<number | null>(null);
 
   const savePrices = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -247,7 +254,10 @@ function Lot({
         language: text("language") === "en" ? "en" : "fr",
       })
     );
-    if (added) setRenterSpot(null);
+    if (added) {
+      setRenterSpot(null);
+      setOpenSpot(null);
+    }
   };
 
   return (
@@ -346,42 +356,24 @@ function Lot({
 
       <section className={adminUi.cardPad}>
         <h3 className={adminUi.sectionTitle}>{x.spots}</h3>
-        <ul className="mt-3 grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
+        <ul className="mt-3 grid grid-cols-2 gap-1.5 min-[420px]:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
           {lot.spots.map((spot) => (
-            <li
+            <SpotTile
               key={spot.number}
-              className="rounded border border-[var(--ml-line)] px-3 py-2"
-            >
-              <strong>P{spot.number}</strong>{" "}
-              {spot.state === "free"
-                ? x.free
-                : spot.state === "rented"
-                  ? spot.renter_name
-                  : x.outside}
-              {spot.state === "rented_outside_app" ? (
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {lot.can_manage_money ? (
-                    <button
-                      type="button"
-                      className={adminUi.btnSecondary}
-                      onClick={() => setRenterSpot(spot.number)}
-                    >
-                      {x.addRenter}
-                    </button>
-                  ) : null}
-                  <button
-                    type="button"
-                    className={adminUi.btnGhost}
-                    onClick={() =>
-                      window.confirm(`P${spot.number}. ${x.releaseAsk}`) &&
-                      void run(() => releaseParkingSpot(lot.id, spot.number))
-                    }
-                  >
-                    {x.release}
-                  </button>
-                </div>
-              ) : null}
-            </li>
+              spot={spot}
+              lot={lot}
+              x={x}
+              open={openSpot === spot.number}
+              selected={renterSpot === spot.number}
+              onToggle={() =>
+                setOpenSpot((current) => (current === spot.number ? null : spot.number))
+              }
+              onAddRenter={() => setRenterSpot(spot.number)}
+              onRelease={() =>
+                window.confirm(`P${spot.number}. ${x.releaseAsk}`) &&
+                void run(() => releaseParkingSpot(lot.id, spot.number))
+              }
+            />
           ))}
         </ul>
         {renterSpot !== null ? (
@@ -490,6 +482,114 @@ function Lot({
         </form>
       ) : null}
     </div>
+  );
+}
+
+type Spot = ParkingLotAdmin["spots"][number];
+type SpotTone = "free" | "rented" | "pending" | "outside";
+
+function spotTone(spot: Spot, rentals: ParkingRentalAdmin[]): SpotTone {
+  if (spot.state === "free") return "free";
+  if (spot.state === "rented_outside_app") return "outside";
+  const pending = rentals.some(
+    (rental) =>
+      rental.spot_number === spot.number &&
+      (rental.status === "awaiting_signature" || rental.status === "awaiting_payment")
+  );
+  return pending ? "pending" : "rented";
+}
+
+function spotPillClass(tone: SpotTone) {
+  if (tone === "free") return "admin-status admin-status-accepted";
+  if (tone === "pending") return "admin-status admin-status-collecting";
+  if (tone === "outside") return "admin-status admin-status-collecting";
+  return "admin-status admin-status-submitted";
+}
+
+function SpotTile({
+  spot,
+  lot,
+  x,
+  open,
+  selected,
+  onToggle,
+  onAddRenter,
+  onRelease,
+}: {
+  spot: Spot;
+  lot: ParkingLotAdmin;
+  x: Text;
+  open: boolean;
+  selected: boolean;
+  onToggle: () => void;
+  onAddRenter: () => void;
+  onRelease: () => void;
+}) {
+  const tone = spotTone(spot, lot.rentals);
+  const outside = tone === "outside";
+  const pill =
+    tone === "free"
+      ? x.free
+      : tone === "pending"
+        ? x.pending
+        : tone === "outside"
+          ? x.outsideShort
+          : x.rented;
+  const detail = tone === "rented" || tone === "pending" ? spot.renter_name : null;
+
+  return (
+    <li
+      className={`min-w-0 rounded-lg border px-2 py-2 ${
+        selected
+          ? "border-[var(--ml-ink)] bg-[var(--ml-card)]"
+          : tone === "free"
+            ? "border-[var(--ml-line)] bg-[var(--ml-paper)]"
+            : "border-[var(--ml-line)] bg-[var(--ml-card)]"
+      }`}
+    >
+      {outside ? (
+        <button
+          type="button"
+          className="flex w-full min-w-0 flex-col items-start gap-1 text-left"
+          aria-expanded={open}
+          title={x.outside}
+          onClick={onToggle}
+        >
+          <span className="admin-display text-sm font-bold tracking-tight">P{spot.number}</span>
+          <span className={`${spotPillClass(tone)} max-w-full truncate px-1.5 py-0 text-[10px]`}>
+            {pill}
+          </span>
+        </button>
+      ) : (
+        <div className="flex min-w-0 flex-col items-start gap-1">
+          <span className="admin-display text-sm font-bold tracking-tight">P{spot.number}</span>
+          <span className={`${spotPillClass(tone)} max-w-full truncate px-1.5 py-0 text-[10px]`}>
+            {pill}
+          </span>
+          {detail ? (
+            <span className="w-full truncate text-[11px] text-[var(--ml-steel)]" title={detail}>
+              {detail}
+            </span>
+          ) : null}
+        </div>
+      )}
+      {outside && open ? (
+        <div className="mt-2 flex flex-col items-start gap-1 border-t border-[var(--ml-line)] pt-2">
+          {lot.can_manage_money ? (
+            <button
+              type="button"
+              className={`${adminUi.btnSecondary} w-full px-2 py-1 text-xs`}
+              onClick={onAddRenter}
+            >
+              {x.addRenter}
+            </button>
+          ) : null}
+          <button type="button" className={`${adminUi.link} text-xs`} onClick={onRelease}>
+            {x.release}
+          </button>
+        </div>
+      ) : null}
+    </li>
   );
 }
 
