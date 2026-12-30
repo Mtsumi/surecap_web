@@ -1177,3 +1177,87 @@ export function changeParkingVehicle(
     body: JSON.stringify(vehicle),
   });
 }
+
+export type RenewalVisitPublicSlot = {
+  starts_at: string;
+  ends_at: string;
+};
+
+export type RenewalVisitPublicBooking = {
+  visit_id: number;
+  starts_at: string;
+  status: string;
+};
+
+export type RenewalVisitPublic = {
+  building_name: string | null;
+  building_address: string | null;
+  unit_number: string;
+  janitor_first_name: string;
+  language: "fr" | "en";
+  slots: RenewalVisitPublicSlot[];
+  booking: RenewalVisitPublicBooking | null;
+  invite_status: string;
+};
+
+export type RenewalVisitBooked = {
+  id: number;
+  renewal_id: number;
+  building_id: number;
+  unit_id: number;
+  unit_number: string;
+  janitor_id: number;
+  starts_at: string;
+  notes: string | null;
+  status: string;
+};
+
+export function fetchRenewalVisitBooking(
+  token: string
+): Promise<RenewalVisitPublic> {
+  return apiFetch(`/public/renewal-visit/${encodeURIComponent(token)}`);
+}
+
+export function bookRenewalVisit(
+  token: string,
+  startsAt: string
+): Promise<RenewalVisitBooked> {
+  return apiFetch(`/public/renewal-visit/${encodeURIComponent(token)}/book`, {
+    method: "POST",
+    body: JSON.stringify({ starts_at: startsAt }),
+  });
+}
+
+export function rescheduleRenewalVisit(
+  token: string,
+  startsAt: string
+): Promise<RenewalVisitBooked> {
+  return apiFetch(
+    `/public/renewal-visit/${encodeURIComponent(token)}/reschedule`,
+    {
+      method: "POST",
+      body: JSON.stringify({ starts_at: startsAt }),
+    }
+  );
+}
+
+export function cancelRenewalVisit(
+  token: string
+): Promise<{ cancelled: boolean; renewal_id: number }> {
+  return apiFetch(`/public/renewal-visit/${encodeURIComponent(token)}/cancel`, {
+    method: "POST",
+  });
+}
+
+export function sendRenewalVisitCantMakeIt(
+  token: string,
+  message: string
+): Promise<{ ok: boolean; renewal_id: number }> {
+  return apiFetch(
+    `/public/renewal-visit/${encodeURIComponent(token)}/cant-make-it`,
+    {
+      method: "POST",
+      body: JSON.stringify({ message }),
+    }
+  );
+}

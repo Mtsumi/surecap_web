@@ -143,6 +143,22 @@ export function isApplicationsPlusMaintenanceNav(
   return userRoles(user).some((r) => APPLICATION_ROLES.has(r));
 }
 
+/** Super admins and janitors (property administrators) can manage visit hours and invites. */
+export function canAccessRenewalVisits(
+  user: AdminUser | null | undefined
+): boolean {
+  if (!user?.active) return false;
+  if (user.is_super_admin) return true;
+  return userRoles(user).includes("property_administrator");
+}
+
+export function isRenewalVisitsPath(pathname: string): boolean {
+  return (
+    pathname.startsWith("/admin/renewals/availability") ||
+    pathname.startsWith("/admin/renewals/invites")
+  );
+}
+
 /** ``null`` = unrestricted; otherwise PA building ids for Applications filters. */
 export function applicationsBuildingScope(
   user: AdminUser | null | undefined
