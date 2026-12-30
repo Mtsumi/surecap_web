@@ -1130,6 +1130,8 @@ export type ParkingLease = {
   end_date: string | null;
   spot_number: number | null;
   rules: ParkingRule[];
+  /** Missing on older payloads; treat as pad signing. */
+  signing_method?: "docuseal" | "pad";
 };
 
 /** Lots with at least one free spot. A full lot is not returned. */

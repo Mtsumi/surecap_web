@@ -42,7 +42,7 @@ const fr = {
   missing: "Remplissez tous les champs, ajoutez les deux photos et cochez chaque règlement.",
   sentTitle: "Demande reçue",
   sentBody:
-    "Nous avons envoyé votre bail à {email}. Ouvrez le courriel pour le lire et le signer. Votre place est réservée lorsque le premier paiement est reçu.",
+    "Nous avons envoyé votre bail à {email}. Vous recevrez aussi un courriel DocuSeal pour le signer. Votre place est réservée lorsque le premier paiement est reçu.",
   leaseTitle: "Bail de stationnement extérieur",
   landlord: "Locateur",
   dates: "Du {start} au {end}",
@@ -53,6 +53,9 @@ const fr = {
   signButton: "Signer le bail",
   agree: "J’ai lu ce bail et j’en accepte toutes les conditions.",
   mustSign: "Veuillez signer dans chaque case.",
+  docusealTitle: "Signature par courriel",
+  docusealBody:
+    "Vérifiez vos courriels : vous avez reçu un lien DocuSeal pour signer votre bail. Chaque locataire reçoit son propre lien.",
   payTitle: "Bail signé. Envoyez votre premier paiement.",
   payBody:
     "Envoyez {rent} par virement Interac à {payTo}, à partir de {email}. Votre numéro de place vous sera envoyé par courriel dès la réception du paiement.",
@@ -108,7 +111,7 @@ const en: typeof fr = {
   missing: "Fill in every field, add both photos and check each rule.",
   sentTitle: "Application received",
   sentBody:
-    "We sent your lease to {email}. Open the email to read and sign it. Your spot is reserved once your first payment is received.",
+    "We sent your lease to {email}. You will also get a DocuSeal email to sign it. Your spot is reserved once your first payment is received.",
   leaseTitle: "Outdoor parking lease",
   landlord: "Landlord",
   dates: "{start} to {end}",
@@ -120,6 +123,9 @@ const en: typeof fr = {
   signButton: "Sign the lease",
   agree: "I have read this lease and accept all its conditions.",
   mustSign: "Please sign in each box.",
+  docusealTitle: "Sign by email",
+  docusealBody:
+    "Check your email: you received a DocuSeal link to sign your lease. Each renter gets their own link.",
   payTitle: "Lease signed. Send your first payment.",
   payBody:
     "Send {rent} by Interac e-Transfer to {payTo}, from {email}. Your spot number will be emailed to you once the payment is received.",
