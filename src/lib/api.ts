@@ -505,6 +505,35 @@ export function submitApplicationById(
   });
 }
 
+export type ApplicationEditContext = {
+  application_id: number;
+  state: "editable" | "in_progress" | "processing" | "closed";
+  building_name: string;
+  unit_number: string;
+};
+
+export type ApplicationEditSession = {
+  application: Application;
+  building: Building;
+  unit: Unit;
+  roommates: RoommateContact[];
+  guarantor: GuarantorContact | null;
+};
+
+export function fetchApplicationEdit(token: string): Promise<ApplicationEditContext> {
+  return apiFetch<ApplicationEditContext>(
+    `/applications/edit/${encodeURIComponent(token)}`
+  );
+}
+
+/** Move a submitted application back to draft so the applicant can edit it. */
+export function reopenApplication(token: string): Promise<ApplicationEditSession> {
+  return apiFetch<ApplicationEditSession>(
+    `/applications/edit/${encodeURIComponent(token)}/reopen`,
+    { method: "POST" }
+  );
+}
+
 export type InviteContext = {
   application_id: number;
   member_id: number;
