@@ -12,6 +12,7 @@ import {
   canAccessFireSafety,
   canAccessMaintenance,
   canAccessRenewalVisits,
+  canAccessStaffBuildings,
   canAccessTenantDirectory,
   isApplicationsPlusMaintenanceNav,
   isMaintenanceOnlyUser,
@@ -136,6 +137,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     if (isMaintenanceOnlyUser(user)) {
       const allowed =
         pathname.startsWith("/admin/maintenance") ||
+        (pathname.startsWith("/admin/my-buildings") && canAccessStaffBuildings(user)) ||
         (pathname.startsWith("/admin/tenants") && canAccessTenantDirectory(user)) ||
         (pathname.startsWith(FIRE_SAFETY_HREF) && canAccessFireSafety(user)) ||
         pathname.startsWith("/admin/notifications") ||
@@ -156,6 +158,8 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         (pathname.startsWith("/admin/buildings") &&
           !pathname.startsWith(FIRE_SAFETY_HREF) &&
           canAccessBuildings(user)) ||
+        (pathname.startsWith("/admin/my-buildings") && canAccessStaffBuildings(user)) ||
+        pathname.startsWith("/admin/unit-media") ||
         pathname.startsWith("/admin/notifications") ||
         pathname.startsWith("/admin/account") ||
         pathname.startsWith("/admin/login") ||
@@ -208,6 +212,9 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         ...(canAccessMaintenance(user)
           ? [{ href: "/admin/maintenance", label: t("navMaintenance") }]
           : []),
+        ...(canAccessStaffBuildings(user)
+          ? [{ href: "/admin/my-buildings", label: t("navMyBuildings") }]
+          : []),
         ...(canAccessTenantDirectory(user)
           ? [{ href: "/admin/tenants", label: t("navTenants") }]
           : []),
@@ -227,6 +234,9 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
                 { href: "/admin/applications", label: t("navApplications") },
                 { href: "/admin/parking", label: t("navParking") },
               ]
+            : []),
+          ...(canAccessStaffBuildings(user)
+            ? [{ href: "/admin/my-buildings", label: t("navMyBuildings") }]
             : []),
           ...(canAccessBuildings(user)
             ? [{ href: "/admin/buildings", label: t("navBuildings") }]
@@ -258,6 +268,9 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
                 { href: "/admin/applications", label: t("navApplications") },
                 { href: "/admin/parking", label: t("navParking") },
               ]
+            : []),
+          ...(canAccessStaffBuildings(user)
+            ? [{ href: "/admin/my-buildings", label: t("navMyBuildings") }]
             : []),
           { href: "/admin/buildings", label: t("navBuildings") },
           ...(canAccessFireSafety(user)

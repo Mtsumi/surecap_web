@@ -123,6 +123,42 @@ export function canAccessBuildings(user: AdminUser | null | undefined): boolean 
 }
 
 /**
+ * My buildings home — matches API ``can_access_staff_buildings``:
+ * janitors (own buildings), APM, MM, classic admin, and super admin.
+ */
+export function canAccessStaffBuildings(
+  user: AdminUser | null | undefined
+): boolean {
+  if (!user?.active) return false;
+  if (user.is_super_admin) return true;
+  const roles = userRoles(user);
+  if (roles.length === 0) return true;
+  return hasAnyRole(user, [
+    "property_administrator",
+    "assistant_property_manager",
+    "maintenance_manager",
+  ]);
+}
+
+/** Search on My buildings when the person can see more than their own houses. */
+export function staffBuildingsShowSearch(
+  user: AdminUser | null | undefined
+): boolean {
+  if (!canAccessStaffBuildings(user) || !user) return false;
+  if (user.is_super_admin) return true;
+  const roles = userRoles(user);
+  if (roles.length === 0) return true;
+  return roles.some((role) => role !== "property_administrator");
+}
+
+/** Nested Buildings manage screens: super admin and classic admin. */
+export function canManageBuildings(user: AdminUser | null | undefined): boolean {
+  if (!user?.active) return false;
+  if (user.is_super_admin) return true;
+  return userRoles(user).length === 0;
+}
+
+/**
  * Buildings › Fire safety (Steve Dec 2026): same people as Tenants —
  * property managers, APM, maintenance manager, and building administrators
  * (their own buildings only; the API enforces the building scope).
