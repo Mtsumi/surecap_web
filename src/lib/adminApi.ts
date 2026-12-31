@@ -282,7 +282,6 @@ export type BuildingAdmin = {
   dropbox_area?: string | null;
   vericlock_job_guid?: string | null;
   vericlock_route_job_guid?: string | null;
-  key_instructions?: string | null;
 };
 
 export type UnitPhotoAdmin = {
@@ -1423,6 +1422,12 @@ export function setUnitStatusOverride(
 
 export function clearUnitStatusOverride(unitId: number) {
   return adminFetch<null>(`/admin/units/${unitId}/status`, { method: "DELETE" });
+}
+
+export function getBuildingKeyInstructions(buildingId: number) {
+  return adminFetch<{ key_instructions: string | null }>(
+    `/admin/buildings/${buildingId}/key-instructions`
+  );
 }
 
 export function setBuildingKeyInstructions(buildingId: number, keyInstructions: string | null) {

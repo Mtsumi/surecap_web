@@ -769,10 +769,6 @@ export default function BuildingsAdminPage() {
   const handleBuildingUpdated = (updated: BuildingAdmin) => {
     setBuildings((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
   };
-  const handleKeyInstructionsSaved = (keyInstructions: string | null) => {
-    if (!selectedBuilding) return;
-    handleBuildingUpdated({ ...selectedBuilding, key_instructions: keyInstructions });
-  };
 
   useEffect(() => {
     listBuildingsAdmin()
@@ -832,10 +828,7 @@ export default function BuildingsAdminPage() {
         ))}
       </div>
 
-      <BuildingKeyInstructionsEditor
-        building={selectedBuilding}
-        onSaved={handleKeyInstructionsSaved}
-      />
+      <BuildingKeyInstructionsEditor building={selectedBuilding} />
 
       {selectedBuilding ? (
         <>

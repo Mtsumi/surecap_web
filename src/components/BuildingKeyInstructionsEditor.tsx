@@ -3,25 +3,48 @@
 import { useEffect, useState } from "react";
 import {
   type BuildingAdmin,
+  getBuildingKeyInstructions,
   setBuildingKeyInstructions,
 } from "@/lib/adminApi";
 
 // Entry directions and keypad code for agents. Shown to agents only on vacant units.
 // Not logged anywhere; do not paste it into tickets or email.
+// Loaded from GET /admin/buildings/{id}/key-instructions — not from the building list.
 export default function BuildingKeyInstructionsEditor({
   building,
   onSaved,
 }: {
   building: BuildingAdmin | null;
-  onSaved: (keyInstructions: string | null) => void;
+  onSaved?: (keyInstructions: string | null) => void;
 }) {
   const [draft, setDraft] = useState("");
-  const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [status, setStatus] = useState<"idle" | "loading" | "saving" | "saved" | "error">(
+    "idle"
+  );
 
   useEffect(() => {
-    setDraft(building?.key_instructions ?? "");
-    setStatus("idle");
-  }, [building?.id, building?.key_instructions]);
+    if (!building) {
+      setDraft("");
+      setStatus("idle");
+      return;
+    }
+    let cancelled = false;
+    setStatus("loading");
+    getBuildingKeyInstructions(building.id)
+      .then((data) => {
+        if (cancelled) return;
+        setDraft(data.key_instructions ?? "");
+        setStatus("idle");
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setDraft("");
+        setStatus("error");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [building?.id]);
 
   if (!building) return null;
 
@@ -30,7 +53,7 @@ export default function BuildingKeyInstructionsEditor({
     try {
       const value = draft.trim() || null;
       await setBuildingKeyInstructions(building.id, value);
-      onSaved(value);
+      onSaved?.(value);
       setStatus("saved");
     } catch {
       setStatus("error");
@@ -53,6 +76,7 @@ export default function BuildingKeyInstructionsEditor({
         }}
         rows={6}
         maxLength={4000}
+        disabled={status === "loading"}
         className="mt-3 w-full rounded-md border border-slate-300 p-2 text-sm"
         placeholder="Walk in, pass the second vestibule door, ..."
       />
@@ -60,7 +84,7 @@ export default function BuildingKeyInstructionsEditor({
         <button
           type="button"
           onClick={save}
-          disabled={status === "saving"}
+          disabled={status === "saving" || status === "loading"}
           className="rounded-md bg-slate-900 px-3 py-1.5 text-sm text-white disabled:opacity-50"
         >
           Save key instructions
