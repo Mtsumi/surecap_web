@@ -8,6 +8,8 @@ import { clearAdminToken, isAdminLoggedIn } from "@/lib/adminAuth";
 import { adminLoginHref } from "@/lib/adminLoginRedirect";
 import {
   canAccessApplications,
+  canAccessBuildings,
+  canAccessFireSafety,
   canAccessMaintenance,
   canAccessRenewalVisits,
   canAccessTenantDirectory,
@@ -22,6 +24,7 @@ import LocaleToggle from "@/components/LocaleToggle";
 import NotificationBell from "./NotificationBell";
 
 const SIDEBAR_COLLAPSED_KEY = "admin-sidebar-collapsed";
+const FIRE_SAFETY_HREF = "/admin/buildings/fire-safety";
 
 function roleLabel(user: AdminUser, locale: "fr" | "en"): string {
   if (user.is_super_admin) {
@@ -134,6 +137,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       const allowed =
         pathname.startsWith("/admin/maintenance") ||
         (pathname.startsWith("/admin/tenants") && canAccessTenantDirectory(user)) ||
+        (pathname.startsWith(FIRE_SAFETY_HREF) && canAccessFireSafety(user)) ||
         pathname.startsWith("/admin/notifications") ||
         pathname.startsWith("/admin/account") ||
         pathname.startsWith("/admin/login");
@@ -148,6 +152,10 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         pathname.startsWith("/admin/applications") ||
         pathname.startsWith("/admin/parking") ||
         pathname.startsWith("/admin/maintenance") ||
+        (pathname.startsWith(FIRE_SAFETY_HREF) && canAccessFireSafety(user)) ||
+        (pathname.startsWith("/admin/buildings") &&
+          !pathname.startsWith(FIRE_SAFETY_HREF) &&
+          canAccessBuildings(user)) ||
         pathname.startsWith("/admin/notifications") ||
         pathname.startsWith("/admin/account") ||
         pathname.startsWith("/admin/login") ||
@@ -193,11 +201,16 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     href: string;
     label: string;
     external?: boolean;
+    /** Indented sub-entry under the item above (e.g. Buildings › Fire safety). */
+    sub?: boolean;
   }[] = maintenanceOnly
     ? [
         { href: "/admin/maintenance", label: t("navMaintenance") },
         ...(canAccessTenantDirectory(user)
           ? [{ href: "/admin/tenants", label: t("navTenants") }]
+          : []),
+        ...(canAccessFireSafety(user)
+          ? [{ href: FIRE_SAFETY_HREF, label: t("navFireSafety") }]
           : []),
         ...(canApproveUnitMedia(user)
           ? [{ href: "/admin/unit-media", label: locale === "fr" ? "Photos à approuver" : "Photo approvals" }]
@@ -213,6 +226,12 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
                 { href: "/admin/parking", label: t("navParking") },
               ]
             : []),
+          ...(canAccessBuildings(user)
+            ? [{ href: "/admin/buildings", label: t("navBuildings") }]
+            : []),
+          ...(canAccessBuildings(user) && canAccessFireSafety(user)
+            ? [{ href: FIRE_SAFETY_HREF, label: t("navFireSafety"), sub: true }]
+            : []),
           ...(canAccessMaintenance(user)
             ? [{ href: "/admin/maintenance", label: t("navMaintenance") }]
             : []),
@@ -221,6 +240,9 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
             : []),
           ...(canAccessTenantDirectory(user)
             ? [{ href: "/admin/tenants", label: t("navTenants") }]
+            : []),
+          ...(!canAccessBuildings(user) && canAccessFireSafety(user)
+            ? [{ href: FIRE_SAFETY_HREF, label: t("navFireSafety") }]
             : []),
           ...(canApproveUnitMedia(user)
             ? [{ href: "/admin/unit-media", label: locale === "fr" ? "Photos à approuver" : "Photo approvals" }]
@@ -236,6 +258,9 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
               ]
             : []),
           { href: "/admin/buildings", label: t("navBuildings") },
+          ...(canAccessFireSafety(user)
+            ? [{ href: FIRE_SAFETY_HREF, label: t("navFireSafety"), sub: true }]
+            : []),
           { href: "/admin/listings", label: t("navListingQr") },
           ...(canApproveUnitMedia(user)
             ? [{ href: "/admin/unit-media", label: locale === "fr" ? "Photos à approuver" : "Photo approvals" }]
@@ -266,17 +291,30 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
 
   const showCollapsed = sidebarCollapsed && !mobileOpen;
 
-  const navLinkClass = (href: string, external?: boolean) => {
-    const active =
-      !external &&
-      (href === "/admin/renewals"
+  const navLinkClass = (href: string, external?: boolean, sub?: boolean) => {
+    // A deeper nav entry (Buildings › Fire safety) wins over its parent.
+    const matches =
+      href === "/admin/renewals"
         ? pathname === "/admin/renewals"
         : href === "/admin/renewals/availability"
           ? isRenewalVisitsPath(pathname)
-          : pathname.startsWith(href));
+          : pathname.startsWith(href);
+    const active =
+      !external &&
+      matches &&
+      !nav.some(
+        (other) =>
+          other.href !== href &&
+          other.href.startsWith(href) &&
+          pathname.startsWith(other.href)
+      );
     return [
       "rounded-lg text-sm transition-colors",
-      showCollapsed ? "flex h-10 w-10 items-center justify-center" : "px-3 py-2.5",
+      showCollapsed
+        ? "flex h-10 w-10 items-center justify-center"
+        : sub
+          ? "ml-4 border-l border-[#3A4C5E] px-3 py-2"
+          : "px-3 py-2.5",
       active
         ? "bg-[#243444] font-semibold text-white"
         : "text-[#C5CDD6] hover:bg-[#243444]/80 hover:text-white",
@@ -331,7 +369,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
               key={item.href}
               href={item.href}
               title={showCollapsed ? item.label : undefined}
-              className={navLinkClass(item.href)}
+              className={navLinkClass(item.href, false, "sub" in item ? item.sub : false)}
             >
               {showCollapsed ? navShortLabel(item.label) : item.label}
             </Link>
