@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import BuildingKeyInstructionsEditor from "@/components/BuildingKeyInstructionsEditor";
 import { useAdminLocaleContext } from "../AdminLocaleContext";
 import {
   BuildingAdmin,
@@ -826,6 +827,8 @@ export default function BuildingsAdminPage() {
           </button>
         ))}
       </div>
+
+      <BuildingKeyInstructionsEditor building={selectedBuilding} />
 
       {selectedBuilding ? (
         <>

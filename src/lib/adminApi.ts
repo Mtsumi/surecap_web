@@ -1420,3 +1420,57 @@ export function resolveParkingPayment(paymentId: number) {
 export function getParkingFileUrl(rentalId: number, kind: string) {
   return adminFetch<{ url: string }>(`/admin/parking/rentals/${rentalId}/files/${kind}`);
 }
+
+export type UnitStatus = "vacant" | "occupied";
+
+export type AgentUnitStatus = {
+  unit_id: number;
+  building_id: number;
+  building_name: string;
+  unit_number: string;
+  rent: number | null;
+  status: UnitStatus;
+  overridden: boolean;
+  key_instructions: string | null;
+};
+
+export type UnitStatusOverrideReason =
+  | "tenant_left_early"
+  | "new_tenant_moved_in"
+  | "report_error"
+  | "other";
+
+export function listAgentUnitStatus() {
+  return adminFetch<AgentUnitStatus[]>("/admin/agent/unit-status");
+}
+
+export function setUnitStatusOverride(
+  unitId: number,
+  body: {
+    status: UnitStatus;
+    reason: UnitStatusOverrideReason;
+    confirm_left_and_returned_keys: boolean;
+  },
+) {
+  return adminFetch<AgentUnitStatus>(`/admin/units/${unitId}/status`, {
+    method: "PUT",
+    body: JSON.stringify(body),
+  });
+}
+
+export function clearUnitStatusOverride(unitId: number) {
+  return adminFetch<null>(`/admin/units/${unitId}/status`, { method: "DELETE" });
+}
+
+export function getBuildingKeyInstructions(buildingId: number) {
+  return adminFetch<{ key_instructions: string | null }>(
+    `/admin/buildings/${buildingId}/key-instructions`
+  );
+}
+
+export function setBuildingKeyInstructions(buildingId: number, keyInstructions: string | null) {
+  return adminFetch<null>(`/admin/buildings/${buildingId}/key-instructions`, {
+    method: "PUT",
+    body: JSON.stringify({ key_instructions: keyInstructions }),
+  });
+}
