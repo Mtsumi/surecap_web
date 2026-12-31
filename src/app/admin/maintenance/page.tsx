@@ -190,6 +190,9 @@ export default function MaintenanceListPage() {
               <Link href="/admin/team" className={adminUi.btnSecondary}>
                 {t("navTeam")}
               </Link>
+              <Link href="/admin/maintenance/locations" className={adminUi.btnSecondary}>
+                {t("maintenanceLocationsTitle")}
+              </Link>
               <Link href="/admin/maintenance/settings" className={adminUi.btnSecondary}>
                 {t("maintenanceNotifySettings")}
               </Link>

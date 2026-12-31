@@ -283,6 +283,18 @@ export default function MaintenanceDetailPage() {
           {maintenanceCategoryLabel(ticket.category, locale)}
           {ticket.urgent ? ` · ${t("maintenanceUrgentYes")}` : ""}
         </p>
+        {ticket.location_status === "pending" ? (
+          <p className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 font-semibold text-amber-900">
+              {t("maintenanceLocationPendingBadge")}
+            </span>
+            {isSuper ? (
+              <Link href="/admin/maintenance/locations" className={adminUi.link}>
+                {t("maintenanceLocationReview")}
+              </Link>
+            ) : null}
+          </p>
+        ) : null}
         <p className="font-semibold text-[var(--ml-ink)]">{ticket.title}</p>
         {ticket.opened_by_email ? (
           <p className="text-xs text-[var(--ml-steel)]">
