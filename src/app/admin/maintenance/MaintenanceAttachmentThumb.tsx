@@ -10,6 +10,7 @@ import {
   fetchMaintenanceAttachmentBlob,
   openMaintenanceAttachmentInline,
 } from "@/lib/maintenanceFiles";
+import { isVideoAttachment } from "@/lib/ticketMedia";
 
 type Attachment = MaintenanceTicket["attachments"][number];
 
@@ -32,6 +33,7 @@ export default function MaintenanceAttachmentThumb({
 }: Props) {
   const [thumbUrl, setThumbUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const isVideo = isVideoAttachment(attachment);
   const onErrorRef = useRef(onError);
   onErrorRef.current = onError;
 
@@ -78,30 +80,52 @@ export default function MaintenanceAttachmentThumb({
 
   return (
     <div className="flex flex-col gap-2">
-      <button
-        type="button"
-        disabled={disabled || loading || !thumbUrl}
-        onClick={() => void onView()}
-        className="group relative aspect-square w-full overflow-hidden rounded-lg border border-[var(--ml-line)] bg-[var(--ml-paper)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ml-brick)]"
-        aria-label={`${t("maintenancePhotoView")}: ${attachment.original_filename}`}
-      >
-        {loading ? (
-          <span className="absolute inset-0 flex items-center justify-center text-xs text-[var(--ml-steel)]">
-            …
-          </span>
-        ) : thumbUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={thumbUrl}
-            alt=""
-            className="h-full w-full object-cover transition group-hover:opacity-90"
-          />
-        ) : (
-          <span className="absolute inset-0 flex items-center justify-center px-2 text-center text-xs text-[var(--ml-steel)]">
-            {attachment.original_filename}
-          </span>
-        )}
-      </button>
+      {isVideo ? (
+        <div className="relative aspect-square w-full overflow-hidden rounded-lg border border-[var(--ml-line)] bg-black">
+          {loading ? (
+            <span className="absolute inset-0 flex items-center justify-center text-xs text-[var(--ml-steel)]">
+              …
+            </span>
+          ) : thumbUrl ? (
+            <video
+              src={thumbUrl}
+              className="h-full w-full object-contain"
+              controls
+              playsInline
+              preload="metadata"
+            />
+          ) : (
+            <span className="absolute inset-0 flex items-center justify-center px-2 text-center text-xs text-[var(--ml-steel)]">
+              {attachment.original_filename}
+            </span>
+          )}
+        </div>
+      ) : (
+        <button
+          type="button"
+          disabled={disabled || loading || !thumbUrl}
+          onClick={() => void onView()}
+          className="group relative aspect-square w-full overflow-hidden rounded-lg border border-[var(--ml-line)] bg-[var(--ml-paper)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ml-brick)]"
+          aria-label={`${t("maintenancePhotoView")}: ${attachment.original_filename}`}
+        >
+          {loading ? (
+            <span className="absolute inset-0 flex items-center justify-center text-xs text-[var(--ml-steel)]">
+              …
+            </span>
+          ) : thumbUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={thumbUrl}
+              alt=""
+              className="h-full w-full object-cover transition group-hover:opacity-90"
+            />
+          ) : (
+            <span className="absolute inset-0 flex items-center justify-center px-2 text-center text-xs text-[var(--ml-steel)]">
+              {attachment.original_filename}
+            </span>
+          )}
+        </button>
+      )}
       <p className="truncate text-xs text-[var(--ml-steel)]" title={attachment.original_filename}>
         {attachment.original_filename} ({Math.round(attachment.byte_size / 1024)} KB)
       </p>
