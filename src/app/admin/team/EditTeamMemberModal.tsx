@@ -7,10 +7,15 @@ import { adminUi } from "@/lib/adminUi";
 import { formatAdminFetchError } from "@/lib/adminFetchError";
 import type { Locale } from "@/lib/i18n";
 import {
+  AgentFields,
+  agentFormFromUser,
+  agentPayload,
   BuildingsChecklist,
   ExtraAccessFields,
   RoleAccessPicker,
+  RoleChangeHistory,
   TeamModalShell,
+  type AgentFormState,
 } from "./TeamShared";
 import {
   accessAllowsExtraRoles,
@@ -24,6 +29,7 @@ import {
 
 export function EditTeamMemberModal({
   user,
+  currentUserId,
   buildings,
   t,
   locale,
@@ -31,6 +37,8 @@ export function EditTeamMemberModal({
   onSaved,
 }: {
   user: AdminUser;
+  /** Signed-in super admin: they cannot change their own role. */
+  currentUserId: number | null;
   buildings: BuildingAdmin[];
   t: (key: AdminMessageKey) => string;
   locale: Locale;
@@ -46,9 +54,11 @@ export function EditTeamMemberModal({
   const [loginEmailsText, setLoginEmailsText] = useState(
     (user.login_emails ?? []).join(", ")
   );
+  const [agent, setAgent] = useState<AgentFormState>(() => agentFormFromUser(user));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const lockedSuper = user.is_super_admin;
+  // Super admins can change anyone's role except their own.
+  const lockedSuper = user.is_super_admin && user.id === currentUserId;
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -71,7 +81,13 @@ export function EditTeamMemberModal({
         janitor_building_ids: accessNeedsBuildings(access, effectiveExtras)
           ? buildingIds
           : null,
-        ...(lockedSuper ? {} : { maintenance_role: fields.maintenance_role }),
+        ...(lockedSuper
+          ? {}
+          : {
+              is_super_admin: fields.is_super_admin,
+              maintenance_role: fields.maintenance_role,
+              ...(access === "rental_agent" ? agentPayload(agent) : {}),
+            }),
         login_emails: (() => {
           const emails = parseLoginEmails(loginEmailsText);
           return emails.length ? emails : null;
@@ -141,7 +157,6 @@ export function EditTeamMemberModal({
           }}
           disabled={busy || lockedSuper}
           lockedSuper={lockedSuper}
-          hideSuper={!lockedSuper}
           t={t}
           locale={locale}
         />
@@ -165,6 +180,16 @@ export function EditTeamMemberModal({
           />
         ) : null}
 
+        {!lockedSuper && access === "rental_agent" ? (
+          <AgentFields
+            value={agent}
+            onChange={setAgent}
+            user={user}
+            disabled={busy || !user.active}
+            t={t}
+          />
+        ) : null}
+
         {accessNeedsBuildings(access, extraRoles) ? (
           <BuildingsChecklist
             buildings={buildings}
@@ -175,6 +200,9 @@ export function EditTeamMemberModal({
           />
         ) : null}
       </form>
+      <div className="mt-6 border-t border-[var(--ml-line)] pt-4">
+        <RoleChangeHistory userId={user.id} t={t} locale={locale} />
+      </div>
     </TeamModalShell>
   );
 }

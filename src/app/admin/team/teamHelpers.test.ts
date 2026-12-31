@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { AdminUser } from "@/lib/adminApi";
 import {
+  adminHomePath,
+  canAccessMaintenance,
+  canAccessTenantDirectory,
+  isRentalAgent,
+} from "@/lib/maintenanceAdmin";
+import {
   accessAllowsExtraRoles,
+  accessFromUser,
+  accessNeedsBuildings,
+  doorCodeStatus,
   matchesTeamFilter,
   matchesTeamSearch,
   teamRoleBadgeLabel,
@@ -22,6 +31,18 @@ const baseUser = (over: Partial<AdminUser>): AdminUser => ({
   updated_at: "",
   ...over,
 });
+
+const agent = (over: Partial<AdminUser> = {}): AdminUser =>
+  baseUser({
+    id: 7,
+    email: "agent@agency.test",
+    display_name: "Agent",
+    maintenance_role: "rental_agent",
+    janitor_building_ids: [1],
+    created_at: "2026-12-19T00:00:00Z",
+    updated_at: "2026-12-19T00:00:00Z",
+    ...over,
+  });
 
 describe("matchesTeamFilter", () => {
   it("includes extra roles so a janitor+worker shows under Workers", () => {
@@ -56,10 +77,11 @@ describe("matchesTeamFilter", () => {
 });
 
 describe("accessAllowsExtraRoles", () => {
-  it("allows extra roles on super admin and staff, not apps-only", () => {
+  it("allows extra roles on super admin and staff, not apps-only or agents", () => {
     expect(accessAllowsExtraRoles("super_admin")).toBe(true);
     expect(accessAllowsExtraRoles("assistant_property_manager")).toBe(true);
     expect(accessAllowsExtraRoles("apps_only")).toBe(false);
+    expect(accessAllowsExtraRoles("rental_agent")).toBe(false);
   });
 });
 
@@ -86,5 +108,43 @@ describe("teamRoleBadgeLabel", () => {
     );
     expect(label).toContain("Super admin");
     expect(label.toLowerCase()).toContain("maintenance");
+  });
+});
+
+describe("rental agents", () => {
+  it("never get staff pages", () => {
+    const user = agent();
+    expect(isRentalAgent(user)).toBe(true);
+    expect(canAccessMaintenance(user)).toBe(false);
+    expect(canAccessTenantDirectory(user)).toBe(false);
+    expect(adminHomePath(user)).toBe("/admin/account");
+  });
+
+  it("need buildings and take no extra roles", () => {
+    expect(accessFromUser(agent())).toBe("rental_agent");
+    expect(accessNeedsBuildings("rental_agent")).toBe(true);
+    expect(accessAllowsExtraRoles("rental_agent")).toBe(false);
+    expect(matchesTeamFilter(agent(), "agents")).toBe(true);
+    expect(matchesTeamFilter(agent(), "workers")).toBe(false);
+  });
+
+  it("show door code status", () => {
+    expect(doorCodeStatus(agent()).kind).toBe("none");
+    expect(
+      doorCodeStatus(
+        agent({
+          agent_door_code_set_at: "2026-12-19T00:00:00Z",
+          agent_door_code_renew_by: "2027-03-19",
+        })
+      )
+    ).toEqual({ kind: "valid", renewBy: "2027-03-19" });
+    expect(
+      doorCodeStatus(
+        agent({
+          agent_door_code_set_at: "2026-01-01T00:00:00Z",
+          agent_door_code_expired: true,
+        })
+      ).kind
+    ).toBe("expired");
   });
 });
