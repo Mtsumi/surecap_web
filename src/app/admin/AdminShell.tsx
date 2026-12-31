@@ -18,6 +18,7 @@ import {
   isRenewalVisitsPath,
   maintenanceRoleLabel,
 } from "@/lib/maintenanceAdmin";
+import { canApproveUnitMedia } from "@/lib/unitMediaAdmin";
 import { useAdminLocaleContext } from "./AdminLocaleContext";
 import LocaleToggle from "@/components/LocaleToggle";
 import NotificationBell from "./NotificationBell";
@@ -213,6 +214,9 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         ...(canAccessFireSafety(user)
           ? [{ href: FIRE_SAFETY_HREF, label: t("navFireSafety") }]
           : []),
+        ...(canApproveUnitMedia(user)
+          ? [{ href: "/admin/unit-media", label: locale === "fr" ? "Photos à approuver" : "Photo approvals" }]
+          : []),
         { href: "/admin/account", label: t("navAccount") },
       ]
     : appsPlusMaintenance
@@ -242,6 +246,9 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
           ...(!canAccessBuildings(user) && canAccessFireSafety(user)
             ? [{ href: FIRE_SAFETY_HREF, label: t("navFireSafety") }]
             : []),
+          ...(canApproveUnitMedia(user)
+            ? [{ href: "/admin/unit-media", label: locale === "fr" ? "Photos à approuver" : "Photo approvals" }]
+            : []),
           { href: "/admin/account", label: t("navAccount") },
         ]
       : [
@@ -257,6 +264,9 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
             ? [{ href: FIRE_SAFETY_HREF, label: t("navFireSafety"), sub: true }]
             : []),
           { href: "/admin/listings", label: t("navListingQr") },
+          ...(canApproveUnitMedia(user)
+            ? [{ href: "/admin/unit-media", label: locale === "fr" ? "Photos à approuver" : "Photo approvals" }]
+            : []),
           ...(canAccessMaintenance(user)
             ? [{ href: "/admin/maintenance", label: t("navMaintenance") }]
             : []),
