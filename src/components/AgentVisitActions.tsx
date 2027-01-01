@@ -1,7 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { cancelAgentVisit, listAgentVisitSlots, submitAgentVisitSlot } from "@/lib/adminApi";
+import {
+  cancelAgentVisit,
+  listAgentVisitSlots,
+  submitAgentVisitSlot,
+  viewAgentVisitKeys,
+} from "@/lib/adminApi";
 import {
   type AgentVisit,
   type VisitLocale,
@@ -19,6 +24,9 @@ const COPY = {
     needs_calendar: "Declined. Waiting for the tenant to share when they are available.",
     pick_time: "The tenant shared when they are available.",
     confirmed: "Confirmed",
+    keysLocked: "Key instructions unlock 30 minutes before the visit.",
+    keys: "Show key instructions",
+    noKeys: "No key instructions on file. Please contact the building administrator.",
     day: "Day",
     time: "Time (15 minutes)",
     send: "Send request",
@@ -39,6 +47,9 @@ const COPY = {
     needs_calendar: "Refusée. En attente des disponibilités du locataire.",
     pick_time: "Le locataire a indiqué ses disponibilités.",
     confirmed: "Confirmée",
+    keysLocked: "Les instructions pour les clés s'affichent 30 minutes avant la visite.",
+    keys: "Voir les instructions pour les clés",
+    noKeys: "Aucune instruction pour les clés. Veuillez contacter l'administrateur de l'immeuble.",
     day: "Jour",
     time: "Heure (15 minutes)",
     send: "Envoyer la demande",
@@ -78,6 +89,7 @@ export default function AgentVisitActions({
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [keys, setKeys] = useState<string | null>(null);
 
   const target = visit ? { visitId: visit.id } : { unitId };
   const days = groupSlotsByDay(slots ?? []);
@@ -127,6 +139,13 @@ export default function AgentVisitActions({
       await onChanged();
     });
 
+  const showKeys = () =>
+    run(async () => {
+      if (!visit) return;
+      const found = await viewAgentVisitKeys(visit.id);
+      setKeys(found.key_instructions || c.noKeys);
+    });
+
   return (
     <div className="w-full space-y-3 text-sm">
       {visit && visit.status in c && (
@@ -137,6 +156,16 @@ export default function AgentVisitActions({
           )}
         </p>
       )}
+
+      {visit?.status === "confirmed" && !visit.keys_unlocked && <p>{c.keysLocked}</p>}
+      {visit?.keys_unlocked &&
+        (keys ? (
+          <p className="whitespace-pre-line rounded-md bg-blue-50 p-3">{keys}</p>
+        ) : (
+          <button type="button" className={PRIMARY} disabled={busy} onClick={() => void showKeys()}>
+            {c.keys}
+          </button>
+        ))}
 
       {!open && !asking && (
         <div className="flex flex-wrap gap-2">

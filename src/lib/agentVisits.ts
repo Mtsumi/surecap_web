@@ -13,6 +13,10 @@ export type AgentVisit = {
   unit_id: number;
   status: VisitStatus;
   starts_at: string;
+  /** From 30 minutes before the visit to its end, once the janitor was alerted. */
+  keys_unlocked?: boolean;
+  /** The visit ended and the agent has not said whether the keys were put back. */
+  needs_keys_answer?: boolean;
 };
 
 export type TenantVisit = {

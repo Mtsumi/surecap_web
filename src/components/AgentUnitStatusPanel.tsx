@@ -8,6 +8,7 @@ import {
   listAgentVisits,
 } from "@/lib/adminApi";
 import type { AgentVisit } from "@/lib/agentVisits";
+import AgentKeysCheck from "./AgentKeysCheck";
 import AgentVisitActions from "./AgentVisitActions";
 
 // Green = vacant, red = occupied or rented, yellow = visit pending, blue = visit confirmed.
@@ -36,6 +37,11 @@ const COPY = {
   },
 } as const;
 
+function unitLabel(units: AgentUnitStatus[] | null, unitId: number): string {
+  const unit = units?.find((u) => u.unit_id === unitId);
+  return unit ? `${unit.building_name} · ${unit.unit_number}` : "";
+}
+
 export default function AgentUnitStatusPanel() {
   const { locale } = useAdminLocaleContext();
   const c = locale === "fr" ? COPY.fr : COPY.en;
@@ -59,6 +65,9 @@ export default function AgentUnitStatusPanel() {
 
   useEffect(() => {
     void load();
+    // Key instructions unlock while the page is open, so check every minute.
+    const timer = window.setInterval(() => void load(), 60_000);
+    return () => window.clearInterval(timer);
   }, [load]);
 
   return (
@@ -68,12 +77,23 @@ export default function AgentUnitStatusPanel() {
       </h2>
       <p className="mt-1 text-sm text-slate-600">{c.subtitle}</p>
       {failed && <p className="mt-3 text-sm text-red-700">{c.error}</p>}
+      {visits
+        .filter((v) => v.needs_keys_answer)
+        .map((v) => (
+          <AgentKeysCheck
+            key={v.id}
+            visit={v}
+            place={unitLabel(units, v.unit_id)}
+            locale={locale === "fr" ? "fr" : "en"}
+            onAnswered={load}
+          />
+        ))}
       {units && units.length === 0 && <p className="mt-3 text-sm text-slate-600">{c.empty}</p>}
       {units && units.length > 0 && (
         <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
           {units.map((u) => {
             const vacant = u.status === "vacant";
-            const visit = vacant ? undefined : visits.find((v) => v.unit_id === u.unit_id);
+            const visit = vacant ? undefined : visits.find((v) => v.unit_id === u.unit_id && !v.needs_keys_answer);
             const [dot, label] = vacant
               ? ["bg-green-600", c.vacant]
               : !visit

@@ -1470,6 +1470,19 @@ export function submitAgentVisitSlot(
   );
 }
 
+export function viewAgentVisitKeys(visitId: number) {
+  return adminFetch<{ key_instructions: string | null }>(`/admin/agent/visits/${visitId}/keys`, {
+    method: "POST",
+  });
+}
+
+export function answerAgentKeysCheck(visitId: number, returned: boolean, note: string) {
+  return adminFetch<AgentVisit>(`/admin/agent/visits/${visitId}/keys-check`, {
+    method: "POST",
+    body: JSON.stringify({ returned, note }),
+  });
+}
+
 export function cancelAgentVisit(visitId: number) {
   return adminFetch<AgentVisit>(`/admin/agent/visits/${visitId}/cancel`, { method: "POST" });
 }
