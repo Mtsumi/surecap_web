@@ -5,10 +5,7 @@ export function notificationHref(
     Partial<Pick<AdminNotification, "kind">>
 ): string {
   if (item.kind === "renewal_leaving_followup") {
-    return "/admin/dashboard#tasks-section";
-  }
-  if (item.kind === "renewal_leaving_may_stay") {
-    return `/admin/renewals?renewal=${item.entity_id}`;
+    return "/admin/dashboard#leaving-tenants";
   }
   if (item.entity_type === "maintenance_ticket") {
     return `/admin/maintenance/${item.entity_id}`;

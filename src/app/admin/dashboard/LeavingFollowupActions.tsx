@@ -27,6 +27,8 @@ export default function LeavingFollowupActions({
     setError(null);
     try {
       await postLeavingFollowup(renewalId, answer, note);
+      setNote("");
+      setSaving(false);
       onSaved();
     } catch (e) {
       setError(e instanceof Error ? e.message : t("leavingFollowupError"));
