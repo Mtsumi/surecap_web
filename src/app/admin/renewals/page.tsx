@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { adminMe, type AdminUser } from "@/lib/adminApi";
 import { getAdminToken } from "@/lib/adminAuth";
 import { adminPhoneHref, formatAdminPhone } from "@/lib/adminPhone";
 import { adminUi } from "@/lib/adminUi";
@@ -18,7 +19,10 @@ import {
   type RenewalDaysLeft,
   type RenewalSort,
 } from "@/lib/renewalList";
+import { afterVisitStatusLabel } from "@/lib/renewalAfterVisit";
+import { useAdminLocaleContext } from "../AdminLocaleContext";
 import { RenewalActivitySection } from "./RenewalActivitySection";
+import { RenewalAfterVisitSection } from "./RenewalAfterVisitSection";
 import { RenewalConfirmationSection } from "./RenewalConfirmationSection";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -49,6 +53,10 @@ type Renewal = {
   days_left: RenewalDaysLeft;
   people: RenewalPerson[];
   notes: string | null;
+  agreed_rent?: number | null;
+  pending_accepted_rent?: number | null;
+  pending_accepted_note?: string | null;
+  accepted_rent_approval?: string | null;
 };
 
 const SORT_OPTIONS: { value: RenewalSort; label: string }[] = [
@@ -66,6 +74,8 @@ function parseRentInput(value: string): number | null {
 }
 
 export default function RenewalsPage() {
+  const { locale } = useAdminLocaleContext();
+  const [user, setUser] = useState<AdminUser | null>(null);
   const [rows, setRows] = useState<Renewal[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [activityVersion, setActivityVersion] = useState(0);
@@ -126,6 +136,9 @@ export default function RenewalsPage() {
 
   useEffect(() => {
     void load();
+    void adminMe()
+      .then(setUser)
+      .catch(() => setUser(null));
   }, []);
 
   useEffect(() => {
@@ -446,7 +459,7 @@ export default function RenewalsPage() {
             <dl className="grid grid-cols-2 gap-3 text-sm">
               {(
                 [
-                  ["Status", selected.status, selectedStatusHint],
+                  ["Status", afterVisitStatusLabel(selected.status, locale), selectedStatusHint],
                   ["Language", selected.language, null],
                   ["Current rent", formatRenewalMoney(selected.current_rent), null],
                   ["Target rent", formatRenewalMoney(selected.target_rent), null],
@@ -469,6 +482,7 @@ export default function RenewalsPage() {
                 </div>
               ))}
             </dl>
+            {user?.is_super_admin ? (
             <div className="mt-5 rounded border p-3">
               <label className="block">
                 <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -494,6 +508,7 @@ export default function RenewalsPage() {
                 {saving ? "Saving…" : "Save suggested rent"}
               </button>
             </div>
+            ) : null}
             <h3 className="mt-6 font-bold">People</h3>
             {(selected.people ?? []).length ? (
               <ul className="mt-3 space-y-3">
@@ -538,6 +553,15 @@ export default function RenewalsPage() {
               <p className="mt-2 text-sm text-slate-600">No people on this renewal</p>
             )}
             {selectedNotes && <p className="mt-4">{selectedNotes}</p>}
+            <RenewalAfterVisitSection
+              renewal={selected}
+              isSuperAdmin={Boolean(user?.is_super_admin)}
+              locale={locale}
+              onChanged={() => {
+                void load();
+                setActivityVersion((v) => v + 1);
+              }}
+            />
             {selected.status === "RC" ? (
               <RenewalConfirmationSection
                 renewalId={selected.id}

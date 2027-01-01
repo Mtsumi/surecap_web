@@ -144,6 +144,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         (pathname.startsWith("/admin/tenants") && canAccessTenantDirectory(user)) ||
         (pathname.startsWith(FIRE_SAFETY_HREF) && canAccessFireSafety(user)) ||
         (isSchedulingPath(pathname) && canAccessScheduling(user)) ||
+        (pathname === "/admin/renewals" && canAccessScheduling(user)) ||
         ((pathname.startsWith("/admin/renewals/availability") ||
           pathname.startsWith("/admin/renewals/hours")) &&
           canAccessScheduling(user)) ||
@@ -171,6 +172,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         pathname.startsWith("/admin/account") ||
         pathname.startsWith("/admin/login") ||
         (canAccessScheduling(user) && isSchedulingPath(pathname)) ||
+        (canAccessScheduling(user) && pathname === "/admin/renewals") ||
         (canAccessRenewalVisits(user) && isRenewalVisitsPath(pathname));
       if (!allowed) {
         router.replace("/admin/dashboard");
@@ -239,7 +241,10 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
           ? [{ href: "/admin/maintenance", label: t("navMaintenance") }]
           : []),
         ...(canAccessScheduling(user)
-          ? [{ href: "/admin/scheduling", label: t("navVisits") }]
+          ? [
+              { href: "/admin/scheduling", label: t("navVisits") },
+              { href: "/admin/renewals", label: locale === "fr" ? "Renouvellements" : "Lease renewals" },
+            ]
           : []),
         ...(canAccessStaffBuildings(user)
           ? [{ href: "/admin/my-buildings", label: t("navMyBuildings") }]
@@ -282,7 +287,10 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
             ? [{ href: "/admin/maintenance", label: t("navMaintenance") }]
             : []),
           ...(canAccessScheduling(user)
-            ? [{ href: "/admin/scheduling", label: t("navVisits") }]
+            ? [
+                { href: "/admin/scheduling", label: t("navVisits") },
+                { href: "/admin/renewals", label: locale === "fr" ? "Renouvellements" : "Lease renewals" },
+              ]
             : []),
           ...(canAccessTenantDirectory(user)
             ? [{ href: "/admin/tenants", label: t("navTenants") }]
@@ -335,6 +343,9 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
             : []),
           ...(canAccessScheduling(user)
             ? [{ href: "/admin/scheduling", label: t("navVisits") }]
+            : []),
+          ...(canAccessScheduling(user) && !user?.is_super_admin
+            ? [{ href: "/admin/renewals", label: locale === "fr" ? "Renouvellements" : "Lease renewals" }]
             : []),
           ...(user?.is_super_admin
             ? [
