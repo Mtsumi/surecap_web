@@ -323,11 +323,13 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
           ...(canAccessTenantDirectory(user)
             ? [{ href: "/admin/tenants", label: t("navTenants") }]
             : []),
+          ...(canAccessRenewalVisits(user)
+            ? [{ href: "/admin/renewals/availability", label: t("navVisits") }]
+            : []),
           ...(user?.is_super_admin
             ? [
                 { href: "/admin/team", label: t("navTeam") },
                 { href: "/admin/renewals", label: "Lease renewals" },
-                { href: "/admin/renewals/availability", label: t("navVisits") },
                 { href: "/admin/insights", label: t("navRentalInsights") },
               ]
             : []),

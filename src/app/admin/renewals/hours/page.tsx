@@ -2,22 +2,26 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAdminLocaleContext } from "../../AdminLocaleContext";
-import { adminMe, listAdminUsers, type AdminUser } from "@/lib/adminApi";
+import { adminMe, type AdminUser } from "@/lib/adminApi";
 import { adminUi } from "@/lib/adminUi";
 import { formatAdminFetchError, isAdminNetworkError } from "@/lib/adminFetchError";
-import { canAccessRenewalVisits } from "@/lib/maintenanceAdmin";
+import {
+  canAccessRenewalVisits,
+  canEditJanitorAvailability,
+  canPickJanitorAvailability,
+} from "@/lib/maintenanceAdmin";
 import {
   addAvailabilityOverride,
   deleteAvailabilityOverride,
   getAvailabilityHours,
   getAvailabilitySlots,
+  listAvailabilityJanitors,
   listAvailabilityOverrides,
   putAvailabilityHours,
+  type AvailabilityJanitor,
   type AvailabilitySlot,
   type DateOverride,
 } from "@/lib/renewalBookingApi";
-import { listRenewalVisitSettings } from "@/lib/renewalPilotApi";
-import { showsRenewalVisitsSwitch } from "@/lib/renewalPilotHelpers";
 import {
   VISIT_SLOT_MINUTES,
   formatPreviewDay,
@@ -27,7 +31,6 @@ import {
   weekdayLabel,
   weeklyHoursSaveError,
 } from "@/lib/renewalVisitHelpers";
-import { teamMemberDisplayName } from "../../team/teamHelpers";
 import { VisitAdminTabs } from "../VisitAdminTabs";
 
 type WindowDraft = { start_time: string; end_time: string };
@@ -63,7 +66,7 @@ function saveFailureText(
 export default function RenewalAvailabilityPage() {
   const { locale } = useAdminLocaleContext();
   const [me, setMe] = useState<AdminUser | null>(null);
-  const [janitors, setJanitors] = useState<AdminUser[]>([]);
+  const [janitors, setJanitors] = useState<AvailabilityJanitor[]>([]);
   const [janitorId, setJanitorId] = useState<number | null>(null);
   const [slotMinutes, setSlotMinutes] = useState(15);
   const [windows, setWindows] = useState<WindowDraft[][]>(EMPTY_WINDOWS);
@@ -79,8 +82,9 @@ export default function RenewalAvailabilityPage() {
   const [hoursError, setHoursError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
-  const isSuper = Boolean(me?.is_super_admin);
-  const queryJanitorId = isSuper ? janitorId : null;
+  const canPick = canPickJanitorAvailability(me);
+  const canEdit = canEditJanitorAvailability(me);
+  const queryJanitorId = canPick ? janitorId : null;
 
   const loadHours = useCallback(async (targetId: number | null, superAdmin: boolean) => {
     const janitorQuery = superAdmin ? targetId : null;
@@ -107,21 +111,9 @@ export default function RenewalAvailabilityPage() {
           setError("You do not have access to visit hours.");
           return;
         }
-        if (user.is_super_admin) {
-          const [users, settings] = await Promise.all([
-            listAdminUsers(),
-            listRenewalVisitSettings(),
-          ]);
+        if (canPickJanitorAvailability(user)) {
+          const options = await listAvailabilityJanitors();
           if (cancelled) return;
-          const enabled = new Set(
-            settings
-              .filter((row) => row.renewals_visits_enabled)
-              .map((row) => row.admin_user_id)
-          );
-          const options = users.filter(
-            (row) =>
-              row.active && showsRenewalVisitsSwitch(row) && enabled.has(row.id)
-          );
           setJanitors(options);
           const first = options[0]?.id ?? null;
           setJanitorId(first);
@@ -200,7 +192,7 @@ export default function RenewalAvailabilityPage() {
         }))
       );
       const savedHours = await putAvailabilityHours({
-        ...(isSuper && janitorId != null ? { janitor_id: janitorId } : {}),
+        ...(canPick && janitorId != null ? { janitor_id: janitorId } : {}),
         slot_minutes: slotMinutes,
         windows: payloadWindows,
       });
@@ -233,7 +225,7 @@ export default function RenewalAvailabilityPage() {
     setError(null);
     try {
       await addAvailabilityOverride({
-        ...(isSuper && janitorId != null ? { janitor_id: janitorId } : {}),
+        ...(canPick && janitorId != null ? { janitor_id: janitorId } : {}),
         date: overrideDate,
         ...(overrideMode === "custom"
           ? { start_time: customStart.slice(0, 5), end_time: customEnd.slice(0, 5) }
@@ -295,7 +287,7 @@ export default function RenewalAvailabilityPage() {
       {error ? <p className={`${adminUi.alertError} mb-4`}>{error}</p> : null}
       {saved ? <p className={`${adminUi.alertSuccess} mb-4`}>Weekly hours saved.</p> : null}
 
-      {isSuper ? (
+      {canPick ? (
         <label className="mb-6 block max-w-md">
           <span className={adminUi.fieldLabel}>Janitor</span>
           <select
@@ -309,17 +301,20 @@ export default function RenewalAvailabilityPage() {
             ) : (
               janitors.map((janitor) => (
                 <option key={janitor.id} value={janitor.id}>
-                  {teamMemberDisplayName(janitor)}
+                  {janitor.display_name || janitor.email}
                 </option>
               ))
             )}
           </select>
         </label>
       ) : null}
+      {canPick && !canEdit ? (
+        <p className={`${adminUi.pageSubtitle} mb-4`}>View only.</p>
+      ) : null}
 
       {loading ? <p className={adminUi.empty}>Loading hours…</p> : null}
 
-      {!loading && (!isSuper || janitorId != null) ? (
+      {!loading && (!canPick || janitorId != null) ? (
         <div className="space-y-6">
           <section className={adminUi.cardPad}>
             <div className="flex flex-wrap items-end justify-between gap-3">
@@ -340,6 +335,7 @@ export default function RenewalAvailabilityPage() {
                 <select
                   className={adminUi.input}
                   value={slotMinutes}
+                  disabled={!canEdit}
                   onChange={(e) => {
                     setSlotMinutes(Number(e.target.value));
                     setSaved(false);
@@ -367,6 +363,7 @@ export default function RenewalAvailabilityPage() {
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-sm font-semibold">{weekdayLabel(weekday, locale)}</p>
+                    {canEdit ? (
                     <button
                       type="button"
                       className={adminUi.btnGhost}
@@ -384,6 +381,7 @@ export default function RenewalAvailabilityPage() {
                     >
                       Add window
                     </button>
+                    ) : null}
                   </div>
                   {windows[weekday].length === 0 ? (
                     <p className="mt-2 text-sm text-[var(--ml-steel)]">Unavailable</p>
@@ -395,6 +393,7 @@ export default function RenewalAvailabilityPage() {
                             type="time"
                             className={adminUi.input + " !mt-0 w-auto"}
                             value={window.start_time}
+                            disabled={!canEdit}
                             onChange={(e) =>
                               updateWindow(weekday, index, { start_time: e.target.value })
                             }
@@ -404,10 +403,12 @@ export default function RenewalAvailabilityPage() {
                             type="time"
                             className={adminUi.input + " !mt-0 w-auto"}
                             value={window.end_time}
+                            disabled={!canEdit}
                             onChange={(e) =>
                               updateWindow(weekday, index, { end_time: e.target.value })
                             }
                           />
+                          {canEdit ? (
                           <button
                             type="button"
                             className={adminUi.btnGhost}
@@ -425,6 +426,7 @@ export default function RenewalAvailabilityPage() {
                           >
                             Remove
                           </button>
+                          ) : null}
                         </div>
                       ))}
                     </div>
@@ -439,14 +441,16 @@ export default function RenewalAvailabilityPage() {
               </p>
             ) : null}
 
-            <button
-              type="button"
-              className={`${adminUi.btnPrimary} mt-4`}
-              disabled={saving || Boolean(hoursValidationError)}
-              onClick={() => void saveHours()}
-            >
-              {saving ? "Saving…" : "Save"}
-            </button>
+            {canEdit ? (
+              <button
+                type="button"
+                className={`${adminUi.btnPrimary} mt-4`}
+                disabled={saving || Boolean(hoursValidationError)}
+                onClick={() => void saveHours()}
+              >
+                {saving ? "Saving…" : "Save"}
+              </button>
+            ) : null}
           </section>
 
           <section className={adminUi.cardPad}>
@@ -497,14 +501,16 @@ export default function RenewalAvailabilityPage() {
                 </>
               ) : null}
             </div>
-            <button
-              type="button"
-              className={`${adminUi.btnSecondary} mt-4`}
-              disabled={saving}
-              onClick={() => void addOverride()}
-            >
-              Add override
-            </button>
+            {canEdit ? (
+              <button
+                type="button"
+                className={`${adminUi.btnSecondary} mt-4`}
+                disabled={saving}
+                onClick={() => void addOverride()}
+              >
+                Add override
+              </button>
+            ) : null}
 
             {overrides.length === 0 ? (
               <p className={`${adminUi.empty} mt-4`}>No date overrides.</p>
@@ -518,14 +524,16 @@ export default function RenewalAvailabilityPage() {
                         ? " · Blocked"
                         : ` · ${row.start_time}–${row.end_time}`}
                     </span>
-                    <button
-                      type="button"
-                      className={adminUi.btnGhost}
-                      disabled={saving}
-                      onClick={() => void removeOverride(row.id)}
-                    >
-                      Delete
-                    </button>
+                    {canEdit ? (
+                      <button
+                        type="button"
+                        className={adminUi.btnGhost}
+                        disabled={saving}
+                        onClick={() => void removeOverride(row.id)}
+                      >
+                        Delete
+                      </button>
+                    ) : null}
                   </li>
                 ))}
               </ul>

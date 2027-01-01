@@ -154,6 +154,16 @@ async function bookingFetch<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
+export type AvailabilityJanitor = {
+  id: number;
+  email: string;
+  display_name: string | null;
+};
+
+export function listAvailabilityJanitors() {
+  return bookingFetch<AvailabilityJanitor[]>("/admin/renewals/availability/janitors");
+}
+
 export function getAvailabilityPrompt() {
   return bookingFetch<{
     needed: boolean;
