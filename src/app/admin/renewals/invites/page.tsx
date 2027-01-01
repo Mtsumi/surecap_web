@@ -212,14 +212,16 @@ export default function RenewalInvitesPage() {
           <section>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
               <h2 className={adminUi.sectionTitle}>Eligible renewals</h2>
-              <button
-                type="button"
-                className={adminUi.btnPrimary}
-                disabled={selectedIds.length === 0 || sending}
-                onClick={() => setConfirmOpen(true)}
-              >
-                Send booking invites ({selectedIds.length})
-              </button>
+              {me?.is_super_admin ? (
+                <button
+                  type="button"
+                  className={adminUi.btnPrimary}
+                  disabled={selectedIds.length === 0 || sending}
+                  onClick={() => setConfirmOpen(true)}
+                >
+                  Send booking invites ({selectedIds.length})
+                </button>
+              ) : null}
             </div>
             {preview.eligible.length === 0 ? (
               <p className={adminUi.empty}>No renewals are ready for a booking invite.</p>

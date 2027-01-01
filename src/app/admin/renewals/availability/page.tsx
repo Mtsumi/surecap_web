@@ -3,19 +3,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAdminLocaleContext } from "../../AdminLocaleContext";
-import { adminMe, listAdminUsers, type AdminUser } from "@/lib/adminApi";
+import { adminMe, type AdminUser } from "@/lib/adminApi";
 import { adminUi } from "@/lib/adminUi";
 import { formatAdminFetchError, isAdminNetworkError } from "@/lib/adminFetchError";
-import { canAccessRenewalVisits } from "@/lib/maintenanceAdmin";
+import {
+  canAccessRenewalVisits,
+  canEditJanitorAvailability,
+  canPickJanitorAvailability,
+} from "@/lib/maintenanceAdmin";
 import {
   bulkAvailabilityOverrides,
   clearAvailabilityOverridesForDate,
   getAvailabilityPrompt,
   getRenewalSchedule,
+  listAvailabilityJanitors,
+  type AvailabilityJanitor,
   type ScheduleEvent,
 } from "@/lib/renewalBookingApi";
-import { listRenewalVisitSettings } from "@/lib/renewalPilotApi";
-import { showsRenewalVisitsSwitch } from "@/lib/renewalPilotHelpers";
 import {
   WEEKDAY_LABELS,
   WEEKDAY_LABELS_FR,
@@ -43,7 +47,6 @@ import {
   WEEK_START_MINUTES,
   type ScheduleView,
 } from "@/lib/scheduleCalendarHelpers";
-import { teamMemberDisplayName } from "../../team/teamHelpers";
 import { VisitAdminTabs } from "../VisitAdminTabs";
 
 type WindowDraft = { start_time: string; end_time: string };
@@ -93,7 +96,7 @@ export default function SchedulingCalendarPage() {
   const { locale } = useAdminLocaleContext();
   const fr = locale === "fr";
   const [me, setMe] = useState<AdminUser | null>(null);
-  const [janitors, setJanitors] = useState<AdminUser[]>([]);
+  const [janitors, setJanitors] = useState<AvailabilityJanitor[]>([]);
   const [janitorId, setJanitorId] = useState<number | null>(null);
   const [view, setView] = useState<ScheduleView>("month");
   const [cursor, setCursor] = useState(todayCursor);
@@ -110,8 +113,9 @@ export default function SchedulingCalendarPage() {
   const dragAnchor = useRef<string | null>(null);
   const dragging = useRef(false);
 
-  const isSuper = Boolean(me?.is_super_admin);
-  const queryJanitorId = isSuper ? janitorId : null;
+  const canPick = canPickJanitorAvailability(me);
+  const canEdit = canEditJanitorAvailability(me);
+  const queryJanitorId = canPick ? janitorId : null;
   const weekdayLabels = fr ? WEEKDAY_LABELS_FR : WEEKDAY_LABELS;
   const visibleDays = useMemo(
     () => (view === "month" ? monthGridDays(cursor) : weekDays(cursor)),
@@ -156,21 +160,9 @@ export default function SchedulingCalendarPage() {
           setError(fr ? "Vous n’avez pas accès à la planification." : "You do not have access to scheduling.");
           return;
         }
-        if (user.is_super_admin) {
-          const [users, settings] = await Promise.all([
-            listAdminUsers(),
-            listRenewalVisitSettings(),
-          ]);
+        if (canPickJanitorAvailability(user)) {
+          const options = await listAvailabilityJanitors();
           if (cancelled) return;
-          const enabled = new Set(
-            settings
-              .filter((row) => row.renewals_visits_enabled)
-              .map((row) => row.admin_user_id)
-          );
-          const options = users.filter(
-            (row) =>
-              row.active && showsRenewalVisitsSwitch(row) && enabled.has(row.id)
-          );
           setJanitors(options);
           const first = options[0]?.id ?? null;
           setJanitorId(first);
@@ -207,7 +199,7 @@ export default function SchedulingCalendarPage() {
     setLoading(true);
     setError(null);
     try {
-      await loadSchedule(nextJanitor, isSuper, nextView, nextCursor);
+      await loadSchedule(nextJanitor, canPick, nextView, nextCursor);
     } catch (e) {
       setError(
         formatAdminFetchError(
@@ -283,7 +275,7 @@ export default function SchedulingCalendarPage() {
     setFormError(null);
     try {
       await bulkAvailabilityOverrides({
-        ...(isSuper && janitorId != null ? { janitor_id: janitorId } : {}),
+        ...(canPick && janitorId != null ? { janitor_id: janitorId } : {}),
         dates: selected,
         windows: dayOff
           ? []
@@ -294,7 +286,7 @@ export default function SchedulingCalendarPage() {
         day_off: dayOff,
       });
       setHoursOpen(false);
-      await loadSchedule(queryJanitorId, isSuper, view, cursor);
+      await loadSchedule(queryJanitorId, canPick, view, cursor);
     } catch (e) {
       setFormError(
         saveFailureText(
@@ -316,7 +308,7 @@ export default function SchedulingCalendarPage() {
       for (const day of days) {
         await clearAvailabilityOverridesForDate(day, queryJanitorId);
       }
-      await loadSchedule(queryJanitorId, isSuper, view, cursor);
+      await loadSchedule(queryJanitorId, canPick, view, cursor);
     } catch (e) {
       setError(
         saveFailureText(
@@ -406,12 +398,12 @@ export default function SchedulingCalendarPage() {
               ? "Indiquez vos disponibilités pour les 7 premiers jours du mois prochain."
               : "Set your availability for the first 7 days of next month."
             : fr
-              ? "Aucune disponibilité dans les 5 prochains jours. Ajoutez des plages."
-              : "No availability in the next 5 days. Please add times."}
+              ? "Aucune disponibilité dans les 7 prochains jours. Ajoutez des plages."
+              : "No availability in the next 7 days. Please add times."}
         </p>
       ) : null}
 
-      {isSuper ? (
+      {canPick ? (
         <label className="mb-6 block max-w-md">
           <span className={adminUi.fieldLabel}>{fr ? "Concierge" : "Janitor"}</span>
           <select
@@ -427,12 +419,17 @@ export default function SchedulingCalendarPage() {
             ) : (
               janitors.map((janitor) => (
                 <option key={janitor.id} value={janitor.id}>
-                  {teamMemberDisplayName(janitor)}
+                  {janitor.display_name || janitor.email}
                 </option>
               ))
             )}
           </select>
         </label>
+      ) : null}
+      {canPick && !canEdit ? (
+        <p className={`${adminUi.pageSubtitle} mb-4`}>
+          {fr ? "Consultation seulement." : "View only."}
+        </p>
       ) : null}
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -481,7 +478,7 @@ export default function SchedulingCalendarPage() {
         ))}
       </div>
 
-      {selected.length > 0 ? (
+      {canEdit && selected.length > 0 ? (
         <div className={`${adminUi.cardPad} mb-4 flex flex-wrap items-center gap-2`}>
           <p className="text-sm">
             {selected.length === 1
@@ -506,7 +503,7 @@ export default function SchedulingCalendarPage() {
 
       {loading ? <p className={adminUi.empty}>{fr ? "Chargement du calendrier…" : "Loading calendar…"}</p> : null}
 
-      {!loading && (!isSuper || janitorId != null) && view === "month" ? (
+      {!loading && (!canPick || janitorId != null) && view === "month" ? (
         <div className="schedule-cal">
           <div className="schedule-cal-weekdays">
             {weekdayLabels.map((label) => (
@@ -572,7 +569,7 @@ export default function SchedulingCalendarPage() {
         </div>
       ) : null}
 
-      {!loading && (!isSuper || janitorId != null) && view === "week" ? (
+      {!loading && (!canPick || janitorId != null) && view === "week" ? (
         <div className="schedule-cal overflow-x-auto">
           <div className="schedule-week min-w-[52rem]">
             <div className="schedule-week-head" />

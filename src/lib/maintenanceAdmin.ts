@@ -208,8 +208,33 @@ export function isApplicationsPlusMaintenanceNav(
   return userRoles(user).some((r) => APPLICATION_ROLES.has(r));
 }
 
-/** Super admins and janitors (property administrators) can manage visit hours and invites. */
+/** Super admins, classic admins, APMs, and janitors can open scheduling. */
 export function canAccessRenewalVisits(
+  user: AdminUser | null | undefined
+): boolean {
+  if (!user?.active) return false;
+  if (user.is_super_admin) return true;
+  const roles = userRoles(user);
+  if (roles.length === 0) return true;
+  return (
+    roles.includes("property_administrator") ||
+    roles.includes("assistant_property_manager")
+  );
+}
+
+/** Super admin, classic admin, and APM can pick any janitor calendar. */
+export function canPickJanitorAvailability(
+  user: AdminUser | null | undefined
+): boolean {
+  if (!user?.active) return false;
+  if (user.is_super_admin) return true;
+  const roles = userRoles(user);
+  if (roles.length === 0) return true;
+  return roles.includes("assistant_property_manager");
+}
+
+/** Only super admins and the janitor themself can edit hours. */
+export function canEditJanitorAvailability(
   user: AdminUser | null | undefined
 ): boolean {
   if (!user?.active) return false;
