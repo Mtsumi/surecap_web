@@ -205,6 +205,25 @@ export async function downloadRenewalFile(
   triggerBlobDownload(blob, filename);
 }
 
+export type LeavingFollowupAnswer =
+  | "still_leaving"
+  | "might_stay"
+  | "wants_to_stay";
+
+export function postLeavingFollowup(
+  renewalId: number,
+  answer: LeavingFollowupAnswer,
+  note: string
+) {
+  return renewalPilotFetch<{ renewal_id: number; status: string; answer: string }>(
+    `/admin/renewals/${renewalId}/leaving-followup`,
+    {
+      method: "POST",
+      body: JSON.stringify({ answer, note: note.trim() || null }),
+    }
+  );
+}
+
 export type DashboardTaskCategory =
   | "renewal"
   | "late_rent"

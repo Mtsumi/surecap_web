@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useAdminLocaleContext } from "@/app/admin/AdminLocaleContext";
 import DashboardExtraSections from "./DashboardExtraSections";
+import LeavingFollowupActions from "./LeavingFollowupActions";
 import { formatAdminDateTime } from "@/lib/adminDateTime";
 import { adminUi } from "@/lib/adminUi";
+import { LEAVING_FOLLOWUP_TASK } from "@/lib/leavingFollowup";
 import { formatRenewalMoney } from "@/lib/renewalDisplay";
 import {
   type DashboardTaskCategory,
@@ -46,6 +48,7 @@ function taskTypeLabel(taskType: string, locale: "fr" | "en"): string {
     renewal_answer: "Noter la réponse",
     renewal_confirm_no_refusal: "Confirmer aucun refus",
     renewal_refusal_check: "Vérifier le refus",
+    renewal_leaving_followup: "Relancer le locataire qui part",
     late_rent: "Loyer en retard",
     inspection: "Inspection",
     other: "Autre tâche",
@@ -57,6 +60,7 @@ function taskTypeLabel(taskType: string, locale: "fr" | "en"): string {
     renewal_answer: "Record tenant answer",
     renewal_confirm_no_refusal: "Confirm no refusal",
     renewal_refusal_check: "Review refusal email",
+    renewal_leaving_followup: "Follow up with leaving tenant",
     late_rent: "Late rent",
     inspection: "Inspection",
     other: "Other task",
@@ -498,7 +502,9 @@ export default function AdminDashboardPage() {
                             ? task.building_name
                             : "#" + task.building_id;
                           const titleText =
-                            task.title || taskTypeLabel(task.task_type, locale);
+                            task.task_type === LEAVING_FOLLOWUP_TASK
+                              ? taskTypeLabel(task.task_type, locale)
+                              : task.title || taskTypeLabel(task.task_type, locale);
                           return (
                             <li
                               key={task.id}
@@ -516,6 +522,13 @@ export default function AdminDashboardPage() {
                                   {titleText}
                                   {dueLabel ? " · " + dueLabel : ""}
                                 </p>
+                                {task.task_type === LEAVING_FOLLOWUP_TASK &&
+                                task.renewal_id != null ? (
+                                  <LeavingFollowupActions
+                                    renewalId={task.renewal_id}
+                                    onSaved={() => void load(buildingId)}
+                                  />
+                                ) : null}
                               </div>
 
                               {data.is_super_admin && task.renewal_id != null ? (
