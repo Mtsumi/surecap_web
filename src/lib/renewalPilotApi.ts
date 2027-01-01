@@ -224,6 +224,8 @@ export type LeavingTenantItem = {
   answered_at: string | null;
 };
 
+export type RemovedLeavingTenantItem = LeavingTenantItem & { undo_until: string };
+
 export function postLeavingFollowup(
   renewalId: number,
   answer: LeavingFollowupAnswer,
@@ -235,6 +237,13 @@ export function postLeavingFollowup(
       method: "POST",
       body: JSON.stringify({ answer, note: note.trim() || null }),
     }
+  );
+}
+
+export function undoLeavingFollowup(renewalId: number) {
+  return renewalPilotFetch<{ renewal_id: number; status: string }>(
+    `/admin/renewals/${renewalId}/leaving-followup/undo`,
+    { method: "POST" }
   );
 }
 
@@ -388,6 +397,8 @@ export type StaffDashboardResponse = {
   missing_notice_date: DashboardMissingNoticeItem[];
   /** Null when this account does not get the list; missing on older API builds. */
   leaving_tenants?: LeavingTenantItem[] | null;
+  /** Removed in the last 7 days; can still be undone. */
+  leaving_tenants_removed?: RemovedLeavingTenantItem[] | null;
   tasks: DashboardTaskItem[];
   tasks_by_type: Record<DashboardTaskCategory, DashboardTaskItem[]>;
   /** Missing on API builds deployed before the extra sections. */

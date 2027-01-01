@@ -437,6 +437,7 @@ export default function AdminDashboardPage() {
           {data.leaving_tenants ? (
             <LeavingTenantsSection
               items={data.leaving_tenants}
+              removed={data.leaving_tenants_removed ?? []}
               isSuperAdmin={data.is_super_admin}
               onSaved={() => void load(buildingId)}
             />

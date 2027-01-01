@@ -5,16 +5,22 @@ import { useAdminLocaleContext } from "@/app/admin/AdminLocaleContext";
 import { formatAdminDateTime } from "@/lib/adminDateTime";
 import { adminUi } from "@/lib/adminUi";
 import { leavingAnswerLabelKey } from "@/lib/leavingFollowup";
-import type { LeavingTenantItem } from "@/lib/renewalPilotApi";
+import type {
+  LeavingTenantItem,
+  RemovedLeavingTenantItem,
+} from "@/lib/renewalPilotApi";
 import LeavingFollowupActions from "./LeavingFollowupActions";
+import LeavingTenantsRemoved from "./LeavingTenantsRemoved";
 
 /** Leaving tenants to follow up with. Super admins read it; janitors also answer. */
 export default function LeavingTenantsSection({
   items,
+  removed,
   isSuperAdmin,
   onSaved,
 }: {
   items: LeavingTenantItem[];
+  removed: RemovedLeavingTenantItem[];
   isSuperAdmin: boolean;
   onSaved: () => void;
 }) {
@@ -97,6 +103,8 @@ export default function LeavingTenantsSection({
           })}
         </ul>
       )}
+
+      <LeavingTenantsRemoved items={removed} onSaved={onSaved} />
     </section>
   );
 }
