@@ -17,8 +17,15 @@ export type StaffMedia = {
   url: string;
   thumb_url: string | null;
   uploaded_by_name: string | null;
+  building_name: string | null;
   created_at: string | null;
   reviewed_at: string | null;
+};
+
+export type StaffMediaBulkResult = {
+  approved: number;
+  rejected: number;
+  skipped: number;
 };
 
 type ApiEnvelope<T> = {
@@ -67,6 +74,20 @@ export function rejectUnitMedia(mediaId: number, reason: string) {
   return staffFetch<StaffMedia>(`/buildings/staff/media/${mediaId}/reject`, {
     method: "POST",
     body: JSON.stringify({ reason }),
+  });
+}
+
+export function bulkApproveUnitMedia(ids: number[]) {
+  return staffFetch<StaffMediaBulkResult>("/buildings/staff/media/bulk-approve", {
+    method: "POST",
+    body: JSON.stringify({ ids }),
+  });
+}
+
+export function bulkRejectUnitMedia(ids: number[], reason: string) {
+  return staffFetch<StaffMediaBulkResult>("/buildings/staff/media/bulk-reject", {
+    method: "POST",
+    body: JSON.stringify({ ids, reason }),
   });
 }
 
