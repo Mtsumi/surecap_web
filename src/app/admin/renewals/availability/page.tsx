@@ -10,6 +10,7 @@ import { canAccessRenewalVisits } from "@/lib/maintenanceAdmin";
 import {
   bulkAvailabilityOverrides,
   clearAvailabilityOverridesForDate,
+  getAvailabilityPrompt,
   getRenewalSchedule,
   type ScheduleEvent,
 } from "@/lib/renewalBookingApi";
@@ -101,6 +102,7 @@ export default function SchedulingCalendarPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [promptReason, setPromptReason] = useState<string | null>(null);
   const [hoursOpen, setHoursOpen] = useState(false);
   const [dayOff, setDayOff] = useState(false);
   const [windows, setWindows] = useState<WindowDraft[]>([DEFAULT_WINDOW]);
@@ -143,6 +145,13 @@ export default function SchedulingCalendarPage() {
         const user = await adminMe();
         if (cancelled) return;
         setMe(user);
+        getAvailabilityPrompt()
+          .then((prompt) => {
+            if (!cancelled) setPromptReason(prompt.needed ? prompt.reason : null);
+          })
+          .catch(() => {
+            if (!cancelled) setPromptReason(null);
+          });
         if (!canAccessRenewalVisits(user)) {
           setError(fr ? "Vous n’avez pas accès à la planification." : "You do not have access to scheduling.");
           return;
@@ -390,6 +399,17 @@ export default function SchedulingCalendarPage() {
       </div>
 
       {error ? <p className={`${adminUi.alertError} mb-4`}>{error}</p> : null}
+      {promptReason ? (
+        <p className={`${adminUi.alertWarn} mb-4`}>
+          {promptReason === "month_end"
+            ? fr
+              ? "Indiquez vos disponibilités pour les 7 premiers jours du mois prochain."
+              : "Set your availability for the first 7 days of next month."
+            : fr
+              ? "Aucune disponibilité dans les 5 prochains jours. Ajoutez des plages."
+              : "No availability in the next 5 days. Please add times."}
+        </p>
+      ) : null}
 
       {isSuper ? (
         <label className="mb-6 block max-w-md">

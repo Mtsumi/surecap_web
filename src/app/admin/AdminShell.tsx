@@ -19,7 +19,7 @@ import {
   isRenewalVisitsPath,
   maintenanceRoleLabel,
 } from "@/lib/maintenanceAdmin";
-import { canApproveUnitMedia } from "@/lib/unitMediaAdmin";
+import { canApproveUnitMedia, listPendingUnitMedia } from "@/lib/unitMediaAdmin";
 import { useAdminLocaleContext } from "./AdminLocaleContext";
 import LocaleToggle from "@/components/LocaleToggle";
 import NotificationBell from "./NotificationBell";
@@ -55,6 +55,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   const [loading, setLoading] = useState(!cachedAdminUser);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [pendingPhotoCount, setPendingPhotoCount] = useState(0);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -174,6 +175,24 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     setMobileOpen(false);
   }, [pathname]);
 
+  useEffect(() => {
+    if (!user || !canApproveUnitMedia(user)) {
+      setPendingPhotoCount(0);
+      return;
+    }
+    let cancelled = false;
+    listPendingUnitMedia()
+      .then((rows) => {
+        if (!cancelled) setPendingPhotoCount(rows.length);
+      })
+      .catch(() => {
+        if (!cancelled) setPendingPhotoCount(0);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user, pathname]);
+
   const logout = () => {
     clearCachedAdminUser();
     clearAdminToken();
@@ -222,7 +241,12 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
           ? [{ href: FIRE_SAFETY_HREF, label: t("navFireSafety") }]
           : []),
         ...(canApproveUnitMedia(user)
-          ? [{ href: "/admin/unit-media", label: locale === "fr" ? "Photos à approuver" : "Photo approvals" }]
+          ? [{
+              href: "/admin/unit-media",
+              label:
+                (locale === "fr" ? "Photos à approuver" : "Photo approvals") +
+                (pendingPhotoCount > 0 ? ` (${pendingPhotoCount})` : ""),
+            }]
           : []),
         { href: "/admin/account", label: t("navAccount") },
       ]
@@ -257,7 +281,12 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
             ? [{ href: FIRE_SAFETY_HREF, label: t("navFireSafety") }]
             : []),
           ...(canApproveUnitMedia(user)
-            ? [{ href: "/admin/unit-media", label: locale === "fr" ? "Photos à approuver" : "Photo approvals" }]
+            ? [{
+                href: "/admin/unit-media",
+                label:
+                  (locale === "fr" ? "Photos à approuver" : "Photo approvals") +
+                  (pendingPhotoCount > 0 ? ` (${pendingPhotoCount})` : ""),
+              }]
             : []),
           { href: "/admin/account", label: t("navAccount") },
         ]
@@ -278,7 +307,12 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
             : []),
           { href: "/admin/listings", label: t("navListingQr") },
           ...(canApproveUnitMedia(user)
-            ? [{ href: "/admin/unit-media", label: locale === "fr" ? "Photos à approuver" : "Photo approvals" }]
+            ? [{
+                href: "/admin/unit-media",
+                label:
+                  (locale === "fr" ? "Photos à approuver" : "Photo approvals") +
+                  (pendingPhotoCount > 0 ? ` (${pendingPhotoCount})` : ""),
+              }]
             : []),
           ...(canAccessMaintenance(user)
             ? [{ href: "/admin/maintenance", label: t("navMaintenance") }]
