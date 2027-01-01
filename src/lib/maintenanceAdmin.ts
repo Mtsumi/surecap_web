@@ -222,7 +222,26 @@ export function canAccessRenewalVisits(
   );
 }
 
-/** Super admin, classic admin, and APM can pick any janitor calendar. */
+const SCHEDULING_ROLES = [
+  "property_administrator",
+  "assistant_property_manager",
+  "maintenance_manager",
+  "worker",
+];
+
+/** Everyone who books or works visits can open Scheduling. */
+export function canAccessScheduling(
+  user: AdminUser | null | undefined
+): boolean {
+  if (!user?.active) return false;
+  if (isRentalAgent(user)) return false;
+  if (user.is_super_admin) return true;
+  const roles = userRoles(user);
+  if (roles.length === 0) return true;
+  return hasAnyRole(user, SCHEDULING_ROLES);
+}
+
+/** Super admin, classic admin, APM, and MM can pick any calendar. */
 export function canPickJanitorAvailability(
   user: AdminUser | null | undefined
 ): boolean {
@@ -230,20 +249,35 @@ export function canPickJanitorAvailability(
   if (user.is_super_admin) return true;
   const roles = userRoles(user);
   if (roles.length === 0) return true;
-  return roles.includes("assistant_property_manager");
+  return hasAnyRole(user, [
+    "assistant_property_manager",
+    "maintenance_manager",
+  ]);
 }
 
-/** Only super admins and the janitor themself can edit hours. */
+/** Super admins can edit anyone. Everyone else can edit their own hours. */
 export function canEditJanitorAvailability(
   user: AdminUser | null | undefined
 ): boolean {
-  if (!user?.active) return false;
+  return canAccessScheduling(user);
+}
+
+export function canEditSchedulingPerson(
+  user: AdminUser | null | undefined,
+  personId: number | null | undefined
+): boolean {
+  if (!canAccessScheduling(user) || !user) return false;
   if (user.is_super_admin) return true;
-  return userRoles(user).includes("property_administrator");
+  return personId == null || personId === user.id;
+}
+
+export function isSchedulingPath(pathname: string): boolean {
+  return pathname.startsWith("/admin/scheduling");
 }
 
 export function isRenewalVisitsPath(pathname: string): boolean {
   return (
+    isSchedulingPath(pathname) ||
     pathname.startsWith("/admin/renewals/availability") ||
     pathname.startsWith("/admin/renewals/hours") ||
     pathname.startsWith("/admin/renewals/invites")
