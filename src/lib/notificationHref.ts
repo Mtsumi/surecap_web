@@ -7,5 +7,8 @@ export function notificationHref(item: Pick<AdminNotification, "entity_type" | "
   if (item.entity_type === "unit_media") {
     return "/admin/unit-media";
   }
+  if (item.entity_type === "janitor_availability") {
+    return "/admin/renewals/availability";
+  }
   return "/admin/notifications";
 }
