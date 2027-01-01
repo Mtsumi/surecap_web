@@ -12,11 +12,13 @@ import {
   canAccessFireSafety,
   canAccessMaintenance,
   canAccessRenewalVisits,
+  canAccessScheduling,
   canAccessStaffBuildings,
   canAccessTenantDirectory,
   isApplicationsPlusMaintenanceNav,
   isMaintenanceOnlyUser,
   isRenewalVisitsPath,
+  isSchedulingPath,
   maintenanceRoleLabel,
 } from "@/lib/maintenanceAdmin";
 import { canApproveUnitMedia, listPendingUnitMedia } from "@/lib/unitMediaAdmin";
@@ -141,6 +143,10 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         (pathname.startsWith("/admin/my-buildings") && canAccessStaffBuildings(user)) ||
         (pathname.startsWith("/admin/tenants") && canAccessTenantDirectory(user)) ||
         (pathname.startsWith(FIRE_SAFETY_HREF) && canAccessFireSafety(user)) ||
+        (isSchedulingPath(pathname) && canAccessScheduling(user)) ||
+        ((pathname.startsWith("/admin/renewals/availability") ||
+          pathname.startsWith("/admin/renewals/hours")) &&
+          canAccessScheduling(user)) ||
         pathname.startsWith("/admin/notifications") ||
         pathname.startsWith("/admin/account") ||
         pathname.startsWith("/admin/login");
@@ -164,6 +170,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         pathname.startsWith("/admin/notifications") ||
         pathname.startsWith("/admin/account") ||
         pathname.startsWith("/admin/login") ||
+        (canAccessScheduling(user) && isSchedulingPath(pathname)) ||
         (canAccessRenewalVisits(user) && isRenewalVisitsPath(pathname));
       if (!allowed) {
         router.replace("/admin/dashboard");
@@ -231,6 +238,9 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         ...(canAccessMaintenance(user)
           ? [{ href: "/admin/maintenance", label: t("navMaintenance") }]
           : []),
+        ...(canAccessScheduling(user)
+          ? [{ href: "/admin/scheduling", label: t("navVisits") }]
+          : []),
         ...(canAccessStaffBuildings(user)
           ? [{ href: "/admin/my-buildings", label: t("navMyBuildings") }]
           : []),
@@ -271,8 +281,8 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
           ...(canAccessMaintenance(user)
             ? [{ href: "/admin/maintenance", label: t("navMaintenance") }]
             : []),
-          ...(canAccessRenewalVisits(user)
-            ? [{ href: "/admin/renewals/availability", label: t("navVisits") }]
+          ...(canAccessScheduling(user)
+            ? [{ href: "/admin/scheduling", label: t("navVisits") }]
             : []),
           ...(canAccessTenantDirectory(user)
             ? [{ href: "/admin/tenants", label: t("navTenants") }]
@@ -323,8 +333,8 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
           ...(canAccessTenantDirectory(user)
             ? [{ href: "/admin/tenants", label: t("navTenants") }]
             : []),
-          ...(canAccessRenewalVisits(user)
-            ? [{ href: "/admin/renewals/availability", label: t("navVisits") }]
+          ...(canAccessScheduling(user)
+            ? [{ href: "/admin/scheduling", label: t("navVisits") }]
             : []),
           ...(user?.is_super_admin
             ? [
@@ -347,8 +357,8 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     const matches =
       href === "/admin/renewals"
         ? pathname === "/admin/renewals"
-        : href === "/admin/renewals/availability"
-          ? isRenewalVisitsPath(pathname)
+        : href === "/admin/scheduling"
+          ? isSchedulingPath(pathname)
           : pathname.startsWith(href);
     const active =
       !external &&

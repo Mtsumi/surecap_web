@@ -10,6 +10,7 @@ import { listingPhotoUrl } from "@/lib/listingDisplay";
 import {
   canAccessMaintenance,
   canAccessRenewalVisits,
+  canAccessScheduling,
   canAccessStaffBuildings,
   canManageBuildings,
 } from "@/lib/maintenanceAdmin";
@@ -144,8 +145,8 @@ export default function MyBuildingDetailPage() {
             </p>
           ) : null}
           <div className="flex flex-wrap gap-2">
-            {canAccessRenewalVisits(me) ? (
-              <Link href="/admin/renewals/availability" className={adminUi.btnSecondary}>
+            {canAccessScheduling(me) ? (
+              <Link href="/admin/scheduling" className={adminUi.btnSecondary}>
                 {t("myBuildingsSchedule")}
               </Link>
             ) : null}

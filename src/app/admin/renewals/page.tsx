@@ -227,7 +227,7 @@ export default function RenewalsPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <Link href="/admin/renewals/availability" className={adminUi.link}>
+          <Link href="/admin/scheduling" className={adminUi.link}>
             Scheduling
           </Link>
           <Link href="/admin/renewals/invites" className={adminUi.link}>
