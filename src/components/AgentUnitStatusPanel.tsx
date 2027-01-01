@@ -5,10 +5,12 @@ import { useAdminLocaleContext } from "@/app/admin/AdminLocaleContext";
 import {
   type AgentUnitStatus,
   listAgentUnitStatus,
+  listAgentVisits,
 } from "@/lib/adminApi";
+import type { AgentVisit } from "@/lib/agentVisits";
+import AgentVisitActions from "./AgentVisitActions";
 
-// Green = vacant, red = occupied or rented. Yellow (pending visit) and blue
-// (confirmed visit) come with the visit request flow.
+// Green = vacant, red = occupied or rented, yellow = visit pending, blue = visit confirmed.
 const COPY = {
   en: {
     title: "Unit status",
@@ -16,8 +18,8 @@ const COPY = {
     vacant: "Vacant",
     occupied: "Occupied",
     overridden: "Set by admin",
-    requestVisit: "Request a visit",
-    requestVisitSoon: "Visit requests coming soon",
+    visitPending: "Visit pending",
+    visitConfirmed: "Visit confirmed",
     empty: "No for-rent units right now.",
     error: "Could not load unit status.",
   },
@@ -27,8 +29,8 @@ const COPY = {
     vacant: "Vacant",
     occupied: "Occupé",
     overridden: "Fixé par un administrateur",
-    requestVisit: "Demander une visite",
-    requestVisitSoon: "Demandes de visite bientôt disponibles",
+    visitPending: "Visite en attente",
+    visitConfirmed: "Visite confirmée",
     empty: "Aucun logement à louer pour le moment.",
     error: "Impossible de charger le statut des logements.",
   },
@@ -38,11 +40,17 @@ export default function AgentUnitStatusPanel() {
   const { locale } = useAdminLocaleContext();
   const c = locale === "fr" ? COPY.fr : COPY.en;
   const [units, setUnits] = useState<AgentUnitStatus[] | null>(null);
+  const [visits, setVisits] = useState<AgentVisit[]>([]);
   const [failed, setFailed] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      setUnits(await listAgentUnitStatus());
+      const [nextUnits, nextVisits] = await Promise.all([
+        listAgentUnitStatus(),
+        listAgentVisits(),
+      ]);
+      setUnits(nextUnits);
+      setVisits(nextVisits);
       setFailed(false);
     } catch {
       setFailed(true);
@@ -54,7 +62,7 @@ export default function AgentUnitStatusPanel() {
   }, [load]);
 
   return (
-    <section className="mt-8" aria-labelledby="unit-status-title">
+    <section aria-labelledby="unit-status-title">
       <h2 id="unit-status-title" className="text-lg font-semibold">
         {c.title}
       </h2>
@@ -65,6 +73,14 @@ export default function AgentUnitStatusPanel() {
         <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
           {units.map((u) => {
             const vacant = u.status === "vacant";
+            const visit = vacant ? undefined : visits.find((v) => v.unit_id === u.unit_id);
+            const [dot, label] = vacant
+              ? ["bg-green-600", c.vacant]
+              : !visit
+                ? ["bg-red-600", c.occupied]
+                : visit.status === "confirmed"
+                  ? ["bg-blue-600", c.visitConfirmed]
+                  : ["bg-yellow-400", c.visitPending];
             return (
               <li
                 key={u.unit_id}
@@ -77,9 +93,9 @@ export default function AgentUnitStatusPanel() {
                   <p className="mt-1 flex items-center gap-2 text-sm">
                     <span
                       aria-hidden="true"
-                      className={`inline-block h-3 w-3 rounded-full ${vacant ? "bg-green-600" : "bg-red-600"}`}
+                      className={`inline-block h-3 w-3 rounded-full ${dot}`}
                     />
-                    <span>{vacant ? c.vacant : c.occupied}</span>
+                    <span>{label}</span>
                     {u.overridden && <span className="text-xs text-slate-500">({c.overridden})</span>}
                   </p>
                 </div>
@@ -89,14 +105,12 @@ export default function AgentUnitStatusPanel() {
                   </p>
                 )}
                 {!vacant && (
-                  <button
-                    type="button"
-                    disabled
-                    title={c.requestVisitSoon}
-                    className="shrink-0 rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-400"
-                  >
-                    {c.requestVisit}
-                  </button>
+                  <AgentVisitActions
+                    unitId={u.unit_id}
+                    visit={visit}
+                    locale={locale === "fr" ? "fr" : "en"}
+                    onChanged={load}
+                  />
                 )}
               </li>
             );

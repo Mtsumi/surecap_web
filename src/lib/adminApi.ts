@@ -1,5 +1,6 @@
 import { clearAdminToken, getAdminToken } from "./adminAuth";
 import { AdminNetworkError, isAdminNetworkError } from "./adminFetchError";
+import type { AgentVisit } from "./agentVisits";
 import type { MemberDocument } from "./adminDocuments";
 import type { JanitorReviewChecklist } from "./janitorChecklist";
 
@@ -1442,6 +1443,35 @@ export type UnitStatusOverrideReason =
 
 export function listAgentUnitStatus() {
   return adminFetch<AgentUnitStatus[]>("/admin/agent/unit-status");
+}
+
+export function listAgentVisits() {
+  return adminFetch<AgentVisit[]>("/admin/agent/visits");
+}
+
+/** Open 15-minute starts: for a new request on a unit, or for a declined visit. */
+export function listAgentVisitSlots(target: { unitId: number } | { visitId: number }) {
+  return adminFetch<string[]>(
+    "unitId" in target
+      ? `/admin/agent/units/${target.unitId}/visit-slots`
+      : `/admin/agent/visits/${target.visitId}/slots`
+  );
+}
+
+export function submitAgentVisitSlot(
+  target: { unitId: number } | { visitId: number },
+  startsAt: string
+) {
+  return adminFetch<AgentVisit>(
+    "unitId" in target
+      ? `/admin/agent/units/${target.unitId}/visits`
+      : `/admin/agent/visits/${target.visitId}/pick`,
+    { method: "POST", body: JSON.stringify({ starts_at: startsAt }) }
+  );
+}
+
+export function cancelAgentVisit(visitId: number) {
+  return adminFetch<AgentVisit>(`/admin/agent/visits/${visitId}/cancel`, { method: "POST" });
 }
 
 export function setUnitStatusOverride(

@@ -104,6 +104,11 @@ export default function AdminListingQrPage() {
 
   return (
     <>
+      {isRentalAgent(me) && (
+        <div className="mb-10 print:hidden">
+          <AgentUnitStatusPanel />
+        </div>
+      )}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className={adminUi.pageTitle}>{t("listingQrTitle")}</h1>
@@ -124,7 +129,6 @@ export default function AdminListingQrPage() {
           </li>
         ))}
       </ul>
-      {isRentalAgent(me) && <AgentUnitStatusPanel />}
     </>
   );
 }
