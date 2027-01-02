@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useAdminLocaleContext } from "@/app/admin/AdminLocaleContext";
 import DashboardExtraSections from "./DashboardExtraSections";
+import LeavingTenantsSection from "./LeavingTenantsSection";
 import { formatAdminDateTime } from "@/lib/adminDateTime";
 import { adminUi } from "@/lib/adminUi";
 import { formatRenewalMoney } from "@/lib/renewalDisplay";
@@ -431,6 +432,15 @@ export default function AdminDashboardPage() {
                 </div>
               )}
             </section>
+          ) : null}
+
+          {data.leaving_tenants ? (
+            <LeavingTenantsSection
+              items={data.leaving_tenants}
+              removed={data.leaving_tenants_removed ?? []}
+              isSuperAdmin={data.is_super_admin}
+              onSaved={() => void load(buildingId)}
+            />
           ) : null}
 
           <section id="tasks-section" className="space-y-4">

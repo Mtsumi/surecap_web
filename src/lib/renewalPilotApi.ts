@@ -205,6 +205,48 @@ export async function downloadRenewalFile(
   triggerBlobDownload(blob, filename);
 }
 
+export type LeavingFollowupAnswer =
+  | "might_stay"
+  | "wants_to_stay"
+  | "offer_refused";
+
+export type LeavingTenantItem = {
+  renewal_id: number;
+  building_id: number;
+  building_name: string | null;
+  unit_id: number;
+  unit_number: string | null;
+  tenant_names: string[];
+  lease_end: string | null;
+  last_reminder_at: string | null;
+  answer: LeavingFollowupAnswer | null;
+  answer_note: string | null;
+  answered_at: string | null;
+};
+
+export type RemovedLeavingTenantItem = LeavingTenantItem & { undo_until: string };
+
+export function postLeavingFollowup(
+  renewalId: number,
+  answer: LeavingFollowupAnswer,
+  note: string
+) {
+  return renewalPilotFetch<{ renewal_id: number; status: string; answer: string }>(
+    `/admin/renewals/${renewalId}/leaving-followup`,
+    {
+      method: "POST",
+      body: JSON.stringify({ answer, note: note.trim() || null }),
+    }
+  );
+}
+
+export function undoLeavingFollowup(renewalId: number) {
+  return renewalPilotFetch<{ renewal_id: number; status: string }>(
+    `/admin/renewals/${renewalId}/leaving-followup/undo`,
+    { method: "POST" }
+  );
+}
+
 export type DashboardTaskCategory =
   | "renewal"
   | "late_rent"
@@ -353,6 +395,10 @@ export type StaffDashboardResponse = {
   counts: DashboardCounts;
   needs_increase: DashboardIncreaseItem[];
   missing_notice_date: DashboardMissingNoticeItem[];
+  /** Null when this account does not get the list; missing on older API builds. */
+  leaving_tenants?: LeavingTenantItem[] | null;
+  /** Removed in the last 7 days; can still be undone. */
+  leaving_tenants_removed?: RemovedLeavingTenantItem[] | null;
   tasks: DashboardTaskItem[];
   tasks_by_type: Record<DashboardTaskCategory, DashboardTaskItem[]>;
   /** Missing on API builds deployed before the extra sections. */
