@@ -10,5 +10,8 @@ export function notificationHref(item: Pick<AdminNotification, "entity_type" | "
   if (item.entity_type === "janitor_availability") {
     return "/admin/scheduling/availability";
   }
+  if (item.entity_type === "lease_renewal") {
+    return `/admin/renewals?renewal=${item.entity_id}`;
+  }
   return "/admin/notifications";
 }
