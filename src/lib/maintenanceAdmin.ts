@@ -180,6 +180,24 @@ export function canAccessApplications(user: AdminUser | null | undefined): boole
   return roles.some((r) => APPLICATION_ROLES.has(r));
 }
 
+/** Office roles always see Parking. Janitors only when assigned Duff, Linton, or Dupuis. */
+export function isOfficeParkingRole(user: AdminUser | null | undefined): boolean {
+  if (!user?.active) return false;
+  if (user.is_super_admin) return true;
+  const roles = userRoles(user);
+  if (roles.length === 0) return true;
+  return roles.includes("assistant_property_manager");
+}
+
+export function canAccessParking(
+  user: AdminUser | null | undefined,
+  menuVisible?: boolean | null
+): boolean {
+  if (!canAccessApplications(user)) return false;
+  if (isOfficeParkingRole(user)) return true;
+  return menuVisible === true;
+}
+
 /** Post-login / index landing — never send staff/MM/worker to Applications. */
 export function adminHomePath(user: AdminUser | null | undefined): string {
   if (!user?.active) return "/admin/login";

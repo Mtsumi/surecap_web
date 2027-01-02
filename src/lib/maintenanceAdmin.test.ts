@@ -6,6 +6,7 @@ import {
   buildingsForApplicationsUser,
   buildingsForMaintenanceUser,
   canAccessApplications,
+  canAccessParking,
   canAccessMaintenance,
   isApplicationsPlusMaintenanceNav,
   isMaintenanceOnlyUser,
@@ -149,5 +150,32 @@ describe("multiple roles per person (#323)", () => {
       janitor_building_ids: [9],
     });
     expect(applicationsBuildingScope(user)).toBeNull();
+  });
+
+  it("shows Parking for office roles and janitors of Duff, Linton, or Dupuis", () => {
+    expect(canAccessParking(baseUser({}))).toBe(true);
+    expect(canAccessParking(baseUser({ is_super_admin: true }))).toBe(true);
+    expect(
+      canAccessParking(baseUser({ maintenance_role: "assistant_property_manager" }))
+    ).toBe(true);
+    expect(
+      canAccessParking(
+        baseUser({
+          maintenance_role: "property_administrator",
+          janitor_building_ids: [4],
+        }),
+        true
+      )
+    ).toBe(true);
+    expect(
+      canAccessParking(
+        baseUser({
+          maintenance_role: "property_administrator",
+          janitor_building_ids: [5],
+        }),
+        false
+      )
+    ).toBe(false);
+    expect(canAccessParking(baseUser({ maintenance_role: "staff" }))).toBe(false);
   });
 });

@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { AdminUser, adminMe } from "@/lib/adminApi";
+import { AdminUser, adminMe, parkingMenuAccess } from "@/lib/adminApi";
 import { clearAdminToken, isAdminLoggedIn } from "@/lib/adminAuth";
 import { adminLoginHref } from "@/lib/adminLoginRedirect";
 import {
   canAccessApplications,
+  canAccessParking,
   canAccessBuildings,
   canAccessFireSafety,
   canAccessMaintenance,
@@ -17,6 +18,7 @@ import {
   canAccessTenantDirectory,
   isApplicationsPlusMaintenanceNav,
   isMaintenanceOnlyUser,
+  isOfficeParkingRole,
   isRentalAgent,
   isRenewalVisitsPath,
   isSchedulingPath,
@@ -59,6 +61,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [pendingPhotoCount, setPendingPhotoCount] = useState(0);
+  const [parkingMenuVisible, setParkingMenuVisible] = useState<boolean | null>(null);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -159,11 +162,19 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       }
       return;
     }
+    if (
+      pathname.startsWith("/admin/parking") &&
+      parkingMenuVisible === null &&
+      !isOfficeParkingRole(user)
+    ) {
+      return;
+    }
     if (isApplicationsPlusMaintenanceNav(user)) {
       const allowed =
         pathname.startsWith("/admin/dashboard") ||
         pathname.startsWith("/admin/applications") ||
-        pathname.startsWith("/admin/parking") ||
+        (pathname.startsWith("/admin/parking") &&
+          canAccessParking(user, parkingMenuVisible)) ||
         pathname.startsWith("/admin/maintenance") ||
         (pathname.startsWith(FIRE_SAFETY_HREF) && canAccessFireSafety(user)) ||
         (pathname.startsWith("/admin/buildings") &&
@@ -181,11 +192,37 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         router.replace("/admin/dashboard");
       }
     }
-  }, [user, pathname, router]);
+  }, [user, pathname, router, parkingMenuVisible]);
 
   useEffect(() => {
     setMobileOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    if (!user) {
+      setParkingMenuVisible(null);
+      return;
+    }
+    if (isOfficeParkingRole(user)) {
+      setParkingMenuVisible(true);
+      return;
+    }
+    if (!canAccessApplications(user)) {
+      setParkingMenuVisible(false);
+      return;
+    }
+    let cancelled = false;
+    parkingMenuAccess()
+      .then((data) => {
+        if (!cancelled) setParkingMenuVisible(Boolean(data.visible));
+      })
+      .catch(() => {
+        if (!cancelled) setParkingMenuVisible(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
 
   useEffect(() => {
     if (!user || !canApproveUnitMedia(user)) {
@@ -275,10 +312,10 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       ? [
           { href: "/admin/dashboard", label: t("navDashboard") },
           ...(canAccessApplications(user)
-            ? [
-                { href: "/admin/applications", label: t("navApplications") },
-                { href: "/admin/parking", label: t("navParking") },
-              ]
+            ? [{ href: "/admin/applications", label: t("navApplications") }]
+            : []),
+          ...(canAccessParking(user, parkingMenuVisible)
+            ? [{ href: "/admin/parking", label: t("navParking") }]
             : []),
           ...(canAccessStaffBuildings(user)
             ? [{ href: "/admin/my-buildings", label: t("navMyBuildings") }]
@@ -317,10 +354,10 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       : [
           { href: "/admin/dashboard", label: t("navDashboard") },
           ...(canAccessApplications(user)
-            ? [
-                { href: "/admin/applications", label: t("navApplications") },
-                { href: "/admin/parking", label: t("navParking") },
-              ]
+            ? [{ href: "/admin/applications", label: t("navApplications") }]
+            : []),
+          ...(canAccessParking(user, parkingMenuVisible)
+            ? [{ href: "/admin/parking", label: t("navParking") }]
             : []),
           ...(canAccessStaffBuildings(user)
             ? [{ href: "/admin/my-buildings", label: t("navMyBuildings") }]

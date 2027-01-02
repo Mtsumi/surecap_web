@@ -1387,6 +1387,10 @@ export function listParkingAdmin() {
   return adminFetch<ParkingLotAdmin[]>("/admin/parking");
 }
 
+export function parkingMenuAccess() {
+  return adminFetch<{ visible: boolean }>("/admin/parking/access");
+}
+
 export function updateParkingLot(
   lotId: number,
   data: { rent_full_year?: number; rent_short_term?: number }
