@@ -17,6 +17,7 @@ import {
   canAccessTenantDirectory,
   isApplicationsPlusMaintenanceNav,
   isMaintenanceOnlyUser,
+  isRentalAgent,
   isRenewalVisitsPath,
   isSchedulingPath,
   maintenanceRoleLabel,
@@ -138,8 +139,10 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   useEffect(() => {
     if (!user) return;
     if (isMaintenanceOnlyUser(user)) {
+      const agent = isRentalAgent(user);
       const allowed =
-        pathname.startsWith("/admin/maintenance") ||
+        (agent && pathname.startsWith("/admin/listings")) ||
+        (!agent && pathname.startsWith("/admin/maintenance")) ||
         (pathname.startsWith("/admin/my-buildings") && canAccessStaffBuildings(user)) ||
         (pathname.startsWith("/admin/tenants") && canAccessTenantDirectory(user)) ||
         (pathname.startsWith(FIRE_SAFETY_HREF) && canAccessFireSafety(user)) ||
@@ -152,7 +155,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         pathname.startsWith("/admin/account") ||
         pathname.startsWith("/admin/login");
       if (!allowed) {
-        router.replace("/admin/maintenance");
+        router.replace(agent ? "/admin/listings" : "/admin/maintenance");
       }
       return;
     }
@@ -237,6 +240,9 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     sub?: boolean;
   }[] = maintenanceOnly
     ? [
+        ...(isRentalAgent(user)
+          ? [{ href: "/admin/listings", label: locale === "fr" ? "Annonces" : "Listings" }]
+          : []),
         ...(canAccessMaintenance(user)
           ? [{ href: "/admin/maintenance", label: t("navMaintenance") }]
           : []),
