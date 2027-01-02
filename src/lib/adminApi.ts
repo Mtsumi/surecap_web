@@ -759,6 +759,8 @@ export type MaintenanceTicket = {
   unit_number: string | null;
   location_kind: string;
   location_label: string | null;
+  /** Set when typed under "Other": waiting for approval, saved, or kept on this ticket only. */
+  location_status?: "pending" | "saved" | "not_saved" | null;
   category: string;
   urgent: boolean;
   title: string;
@@ -803,6 +805,7 @@ export type MaintenanceTicketCreateInput = {
   unit_id?: number | null;
   location_kind: "unit" | "common_area";
   location_label?: string | null;
+  location_other?: boolean;
   category: string;
   urgent?: boolean;
   title: string;
@@ -920,6 +923,7 @@ export type MaintenanceTicketDraftInput = {
   unit_id?: number | null;
   location_kind: "unit" | "common_area";
   location_label?: string | null;
+  location_other?: boolean;
 };
 
 export type MaintenanceTicketSubmitInput = {
@@ -928,6 +932,51 @@ export type MaintenanceTicketSubmitInput = {
   title: string;
   description: string;
 };
+
+export type MaintenanceLocation = { id: number; label: string };
+
+export type MaintenanceLocationAdmin = MaintenanceLocation & {
+  building_id: number;
+  building_name: string;
+  status: "pending" | "saved";
+  proposed_by_email: string | null;
+  ticket_count: number;
+  latest_ticket_id: number | null;
+  created_at: string;
+  decided_at: string | null;
+  vericlock_added_at: string | null;
+};
+
+export type MaintenanceLocationDecision =
+  | { action: "save"; label: string }
+  | { action: "use_existing"; existing_location_id: number }
+  | { action: "use_existing"; existing_unit_id: number }
+  | { action: "dont_save" };
+
+/** Approved extra locations shown in the ticket form's dropdown. */
+export function listMaintenanceLocations(buildingId: number) {
+  return adminFetch<MaintenanceLocation[]>(
+    `/maintenance/inventory/buildings/${buildingId}/locations`
+  );
+}
+
+export function listMaintenanceLocationsAdmin() {
+  return adminFetch<MaintenanceLocationAdmin[]>("/admin/maintenance/locations");
+}
+
+export function decideMaintenanceLocation(id: number, body: MaintenanceLocationDecision) {
+  return adminFetch<MaintenanceLocationAdmin>(`/admin/maintenance/locations/${id}/decision`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export function setMaintenanceLocationVericlock(id: number, added: boolean) {
+  return adminFetch<MaintenanceLocationAdmin>(`/admin/maintenance/locations/${id}/vericlock`, {
+    method: "PUT",
+    body: JSON.stringify({ added }),
+  });
+}
 
 export function createMaintenanceDraft(body: MaintenanceTicketDraftInput) {
   return adminFetch<MaintenanceTicket>("/maintenance/tickets/draft", {

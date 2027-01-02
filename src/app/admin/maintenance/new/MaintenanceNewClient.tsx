@@ -5,11 +5,13 @@ import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "re
 import { useRouter } from "next/navigation";
 import {
   BuildingAdmin,
+  MaintenanceLocation,
   UnitAdmin,
   adminMe,
   createMaintenanceDraft,
   deleteMaintenanceDraft,
   listBuildingsAdmin,
+  listMaintenanceLocations,
   listUnitsAdmin,
   submitMaintenanceTicket,
   uploadMaintenanceTicketAttachment,
@@ -23,6 +25,12 @@ import {
   buildingsForMaintenanceUser,
   maintenanceCategoryLabel,
 } from "@/lib/maintenanceAdmin";
+import {
+  OTHER_LOCATION,
+  locationDraftFields,
+  locationOptionValue,
+  unitOptionValue,
+} from "@/lib/maintenanceLocations";
 import MaintenancePhotoInputs from "../MaintenancePhotoInputs";
 
 type PhotoRow = {
@@ -39,9 +47,9 @@ export default function MaintenanceNewClient() {
   const [buildings, setBuildings] = useState<BuildingAdmin[]>([]);
   const [units, setUnits] = useState<UnitAdmin[]>([]);
   const [buildingId, setBuildingId] = useState<number | "">("");
-  const [locationKind, setLocationKind] = useState<"unit" | "common_area">("unit");
-  const [unitId, setUnitId] = useState<number | "">("");
-  const [locationLabel, setLocationLabel] = useState("");
+  const [locations, setLocations] = useState<MaintenanceLocation[]>([]);
+  const [locationChoice, setLocationChoice] = useState("");
+  const [otherLocation, setOtherLocation] = useState("");
   const [category, setCategory] = useState<string>(DEFAULT_MAINTENANCE_CATEGORY);
   const [urgent, setUrgent] = useState(false);
   const [title, setTitle] = useState("");
@@ -58,11 +66,11 @@ export default function MaintenanceNewClient() {
 
   draftTicketIdRef.current = draftTicketId;
 
-  const locationReady = useMemo(() => {
-    if (buildingId === "") return false;
-    if (locationKind === "unit") return unitId !== "";
-    return locationLabel.trim().length > 0;
-  }, [buildingId, locationKind, unitId, locationLabel]);
+  const locationFields = useMemo(
+    () => locationDraftFields(locationChoice, otherLocation, locations),
+    [locationChoice, otherLocation, locations]
+  );
+  const locationReady = buildingId !== "" && locationFields !== null;
 
   useEffect(() => {
     adminMe()
@@ -71,21 +79,22 @@ export default function MaintenanceNewClient() {
   }, []);
 
   useEffect(() => {
-    if (buildingId === "") {
-      setUnits([]);
-      setUnitId("");
-      return;
-    }
+    setUnits([]);
+    setLocations([]);
+    setLocationChoice("");
+    setOtherLocation("");
+    if (buildingId === "") return;
     let cancelled = false;
     listUnitsAdmin(buildingId)
       .then((data) => {
-        if (cancelled) return;
-        setUnits(data.filter((u) => u.active));
-        setUnitId("");
+        if (!cancelled) setUnits(data.filter((u) => u.active));
       })
-      .catch(() => {
-        if (!cancelled) setUnits([]);
-      });
+      .catch(() => {});
+    listMaintenanceLocations(buildingId)
+      .then((data) => {
+        if (!cancelled) setLocations(data);
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -100,18 +109,12 @@ export default function MaintenanceNewClient() {
     if (oldId != null) {
       deleteMaintenanceDraft(oldId).catch(() => {});
     }
-  }, [buildingId, locationKind, unitId, locationLabel]);
+  }, [buildingId, locationChoice, otherLocation]);
 
   const draftPayload = useCallback(() => {
-    if (buildingId === "") throw new Error("building");
-    return {
-      building_id: buildingId,
-      location_kind: locationKind,
-      ...(locationKind === "unit"
-        ? { unit_id: unitId === "" ? null : unitId }
-        : { unit_id: null, location_label: locationLabel.trim() }),
-    };
-  }, [buildingId, locationKind, unitId, locationLabel]);
+    if (buildingId === "" || !locationFields) throw new Error("location");
+    return { building_id: buildingId, ...locationFields };
+  }, [buildingId, locationFields]);
 
   const ensureDraft = useCallback(async (): Promise<number> => {
     if (draftTicketIdRef.current != null) return draftTicketIdRef.current;
@@ -238,65 +241,52 @@ export default function MaintenanceNewClient() {
           </select>
         </label>
 
-        <fieldset className="space-y-2">
-          <legend className="text-sm text-[var(--ml-steel)]">
-            {t("maintenanceFieldLocationKind")}
-          </legend>
-          <label className="mr-4 inline-flex items-center gap-2 text-sm">
-            <input
-              type="radio"
-              name="locationKind"
-              checked={locationKind === "unit"}
-              onChange={() => setLocationKind("unit")}
-              disabled={formDisabled}
-            />
-            {t("maintenanceLocationUnit")}
-          </label>
-          <label className="inline-flex items-center gap-2 text-sm">
-            <input
-              type="radio"
-              name="locationKind"
-              checked={locationKind === "common_area"}
-              onChange={() => setLocationKind("common_area")}
-              disabled={formDisabled}
-            />
-            {t("maintenanceLocationCommon")}
-          </label>
-        </fieldset>
+        <label className="block text-sm text-[var(--ml-steel)]">
+          {t("maintenanceFieldLocation")}
+          <select
+            required
+            className={adminUi.input}
+            value={locationChoice}
+            onChange={(e) => setLocationChoice(e.target.value)}
+            disabled={formDisabled || buildingId === ""}
+          >
+            <option value="">{t("maintenanceSelectLocation")}</option>
+            {units.length > 0 ? (
+              <optgroup label={t("maintenanceLocationUnits")}>
+                {units.map((u) => (
+                  <option key={u.id} value={unitOptionValue(u.id)}>
+                    #{u.unit_number}
+                  </option>
+                ))}
+              </optgroup>
+            ) : null}
+            {locations.length > 0 ? (
+              <optgroup label={t("maintenanceLocationSaved")}>
+                {locations.map((l) => (
+                  <option key={l.id} value={locationOptionValue(l.id)}>
+                    {l.label}
+                  </option>
+                ))}
+              </optgroup>
+            ) : null}
+            <option value={OTHER_LOCATION}>{t("maintenanceLocationOther")}</option>
+          </select>
+        </label>
 
-        {locationKind === "unit" ? (
+        {locationChoice === OTHER_LOCATION ? (
           <label className="block text-sm text-[var(--ml-steel)]">
-            {t("maintenanceFieldUnit")}
-            <select
-              required
-              className={adminUi.input}
-              value={unitId}
-              onChange={(e) =>
-                setUnitId(e.target.value ? Number(e.target.value) : "")
-              }
-              disabled={formDisabled || buildingId === ""}
-            >
-              <option value="">{t("maintenanceSelectUnit")}</option>
-              {units.map((u) => (
-                <option key={u.id} value={u.id}>
-                  #{u.unit_number}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : (
-          <label className="block text-sm text-[var(--ml-steel)]">
-            {t("maintenanceFieldLocationLabel")}
+            {t("maintenanceFieldOtherLocation")}
             <input
               required
               maxLength={120}
               className={adminUi.input}
-              value={locationLabel}
-              onChange={(e) => setLocationLabel(e.target.value)}
+              value={otherLocation}
+              onChange={(e) => setOtherLocation(e.target.value)}
               disabled={formDisabled}
             />
+            <span className="mt-1 block text-xs">{t("maintenanceOtherLocationHint")}</span>
           </label>
-        )}
+        ) : null}
 
         <label className="block text-sm text-[var(--ml-steel)]">
           {t("maintenanceFieldCategory")}
