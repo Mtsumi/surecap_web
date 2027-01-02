@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { fetchParking, type ParkingLot } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 import { listingPhotoUrl } from "@/lib/listingDisplay";
-import { parkingMoney, pt } from "@/lib/parkingText";
+import { pt } from "@/lib/parkingText";
 
 type Props = {
   locale: Locale;
@@ -13,7 +13,7 @@ type Props = {
   buildingNames?: readonly string[];
 };
 
-/** Parking with a free spot. Shows nothing when every lot is full. */
+/** Parking with a free spot. Full lots stay hidden until a spot opens. */
 export default function ParkingCards({ locale, buildingNames }: Props) {
   const [lots, setLots] = useState<ParkingLot[]>([]);
 
@@ -60,18 +60,11 @@ export default function ParkingCards({ locale, buildingNames }: Props) {
               <h2 className="text-base font-semibold text-[#292524]">
                 {pt(locale, "parking")} · {lot.name}
               </h2>
-              <p className="mt-1 text-sm text-[#78716c]">
-                {lot.available_spots === 1
-                  ? pt(locale, "oneSpotLeft")
-                  : `${lot.available_spots} ${pt(locale, "spotsLeft")}`}
-              </p>
             </div>
             <p className="text-sm leading-relaxed text-[#44403c]">
-              {parkingMoney(lot.rent_full_year, locale)} {pt(locale, "perMonth")},{" "}
-              {pt(locale, "fullYear")}
-              <br />
-              {parkingMoney(lot.rent_short_term, locale)} {pt(locale, "perMonth")},{" "}
-              {pt(locale, "shorter")}
+              <Link href="/support" className="font-medium text-[#3d5a45] underline">
+                {pt(locale, "contactUs")}
+              </Link>
             </p>
             <Link
               href={`/apply/parking?lot=${lot.id}`}

@@ -22,6 +22,11 @@ describe("parking text", () => {
     );
   });
 
+  it("uses Contact us on the public parking ad", () => {
+    expect(pt("en", "contactUs")).toBe("Contact us");
+    expect(pt("fr", "contactUs")).toBe("Contactez-nous");
+  });
+
   it("charges the yearly price only for a full year", () => {
     const lot = { rent_full_year: 125, rent_short_term: 150 };
     expect(parkingRent(lot, 12)).toBe(125);
